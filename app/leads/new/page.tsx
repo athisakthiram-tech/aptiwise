@@ -1,0 +1,2 @@
+import { AppShell } from '@/components/app-shell'; import { LeadForm } from '@/components/lead-form'; import { requireAdvisor } from '@/lib/auth';
+export default async function AddLeadPage(){const {user,profile}=await requireAdvisor();return <AppShell title="Add Lead" active="add" advisorName={profile?.full_name??user.email?.split('@')[0]??'Advisor'} advisorEmail={user.email??''}><LeadForm/></AppShell>}
