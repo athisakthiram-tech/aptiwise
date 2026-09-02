@@ -11,6 +11,8 @@ import {
 } from '../lib/cashfree/security.ts';
 import {
   decideVerifiedWebhookUpdate,
+  getCashfreeAuthorizationAttemptStatus,
+  isOlderCashfreeEvent,
   parseCashfreeWebhook,
 } from '../lib/cashfree/webhook.ts';
 
@@ -196,6 +198,97 @@ test('AUTH success never activates entitlement', () => {
     decideVerifiedWebhookUpdate({ event, attempt, providerSubscription }).kind,
     'ignore',
   );
+});
+
+test('authorization states map pending, active, and definitive failure safely', () => {
+  assert.equal(getCashfreeAuthorizationAttemptStatus('PENDING', 'INITIALIZED'), 'AUTH_PENDING');
+  assert.equal(
+    getCashfreeAuthorizationAttemptStatus('PENDING', 'BANK_APPROVAL_PENDING'),
+    'AUTH_PENDING',
+  );
+  assert.equal(getCashfreeAuthorizationAttemptStatus('ACTIVE', 'ACTIVE'), 'AUTHORIZED');
+  assert.equal(getCashfreeAuthorizationAttemptStatus('FAILED', 'INITIALIZED'), 'FAILED');
+  assert.equal(getCashfreeAuthorizationAttemptStatus('REJECTED', 'INITIALIZED'), 'FAILED');
+  assert.equal(getCashfreeAuthorizationAttemptStatus('CANCELLED', 'INITIALIZED'), 'FAILED');
+});
+
+test('pending authorization event remains non-entitling', () => {
+  const event = parseCashfreeWebhook({
+    type: 'SUBSCRIPTION_AUTH_STATUS',
+    event_time: '2026-09-02T00:00:00Z',
+    data: {
+      subscription_id: 'aw_test',
+      authorization_details: { authorization_status: 'PENDING' },
+    },
+  });
+  const decision = decideVerifiedWebhookUpdate({
+    event,
+    attempt,
+    providerSubscription: { ...providerSubscription, subscription_status: 'BANK_APPROVAL_PENDING' },
+  });
+  assert.deepEqual(decision, {
+    kind: 'ignore',
+    attemptStatus: 'AUTH_PENDING',
+    providerStatus: 'BANK_APPROVAL_PENDING',
+  });
+});
+
+test('same-timestamp auth and status events preserve authoritative provider state', () => {
+  const timestamp = '2026-09-02T00:00:00Z';
+  assert.equal(isOlderCashfreeEvent(timestamp, timestamp), false);
+  assert.equal(isOlderCashfreeEvent('2026-09-01T23:59:59Z', timestamp), true);
+  const authEvent = parseCashfreeWebhook({
+    type: 'SUBSCRIPTION_AUTH_STATUS',
+    event_time: timestamp,
+    data: {
+      subscription_id: 'aw_test',
+      authorization_details: { authorization_status: 'PENDING' },
+    },
+  });
+  const statusEvent = parseCashfreeWebhook({
+    type: 'SUBSCRIPTION_STATUS_CHANGED',
+    event_time: timestamp,
+    data: { subscription_id: 'aw_test' },
+  });
+  const pendingProvider = {
+    ...providerSubscription,
+    subscription_status: 'BANK_APPROVAL_PENDING',
+  };
+  for (const event of [authEvent, statusEvent]) {
+    assert.deepEqual(
+      decideVerifiedWebhookUpdate({ event, attempt, providerSubscription: pendingProvider }),
+      {
+        kind: 'ignore',
+        attemptStatus: 'AUTH_PENDING',
+        providerStatus: 'BANK_APPROVAL_PENDING',
+      },
+    );
+  }
+});
+
+test('same-timestamp active auth and status events cannot downgrade authorization', () => {
+  const timestamp = '2026-09-02T00:00:00Z';
+  const events = [
+    parseCashfreeWebhook({
+      type: 'SUBSCRIPTION_AUTH_STATUS',
+      event_time: timestamp,
+      data: {
+        subscription_id: 'aw_test',
+        authorization_details: { authorization_status: 'ACTIVE' },
+      },
+    }),
+    parseCashfreeWebhook({
+      type: 'SUBSCRIPTION_STATUS_CHANGED',
+      event_time: timestamp,
+      data: { subscription_id: 'aw_test' },
+    }),
+  ];
+  for (const event of events) {
+    const decision = decideVerifiedWebhookUpdate({ event, attempt, providerSubscription });
+    assert.equal(decision.kind, 'ignore');
+    assert.equal(decision.attemptStatus, 'AUTHORIZED');
+    assert.equal(decision.providerStatus, 'ACTIVE');
+  }
 });
 
 test('matching recurring success activates the trusted entitlement', () => {

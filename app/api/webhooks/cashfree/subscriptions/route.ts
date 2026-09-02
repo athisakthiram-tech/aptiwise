@@ -8,6 +8,7 @@ import {
 import {
   decideVerifiedWebhookUpdate,
   getWebhookSubscriptionId,
+  isOlderCashfreeEvent,
   parseCashfreeWebhook,
   WebhookValidationError,
 } from '@/lib/cashfree/webhook';
@@ -98,8 +99,7 @@ export async function POST(request: Request) {
       throw new Error('Unable to validate the current provider binding.');
     }
 
-    const eventTime = new Date(event.event_time);
-    if (attempt.last_event_at && eventTime <= new Date(attempt.last_event_at)) {
+    if (isOlderCashfreeEvent(event.event_time, attempt.last_event_at)) {
       const { data: completed, error: completeError } = await admin.rpc(
         'complete_cashfree_webhook_event',
         { p_event_key: eventKey, p_claim_token: claimToken },

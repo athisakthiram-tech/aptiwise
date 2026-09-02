@@ -18,6 +18,27 @@ type Attempt = {
   last_event_at: string | null;
 };
 
+export function getCashfreeAuthorizationAttemptStatus(
+  authorizationStatus: string | null,
+  providerStatus?: string,
+) {
+  if (providerStatus === 'ACTIVE' || authorizationStatus === 'ACTIVE') {
+    return 'AUTHORIZED';
+  }
+  if (
+    authorizationStatus === 'FAILED' ||
+    authorizationStatus === 'REJECTED' ||
+    authorizationStatus === 'CANCELLED'
+  ) {
+    return 'FAILED';
+  }
+  return 'AUTH_PENDING';
+}
+
+export function isOlderCashfreeEvent(eventTime: string, lastEventAt: string | null) {
+  return Boolean(lastEventAt && new Date(eventTime) < new Date(lastEventAt));
+}
+
 export type VerifiedWebhookDecision =
   | { kind: 'ignore'; attemptStatus?: string; providerStatus?: string }
   | {
@@ -107,10 +128,10 @@ export function decideVerifiedWebhookUpdate({
     const authorization = nestedRecord(event.data, 'authorization_details');
     return {
       kind: 'ignore',
-      attemptStatus:
-        authorization && text(authorization, 'authorization_status') === 'ACTIVE'
-          ? 'AUTHORIZED'
-          : 'FAILED',
+      attemptStatus: getCashfreeAuthorizationAttemptStatus(
+        authorization ? text(authorization, 'authorization_status') : null,
+        providerStatus,
+      ),
       providerStatus,
     };
   }
@@ -134,7 +155,11 @@ export function decideVerifiedWebhookUpdate({
         providerStatus,
       };
     }
-    return { kind: 'ignore', attemptStatus: 'AUTH_PENDING', providerStatus };
+    return {
+      kind: 'ignore',
+      attemptStatus: getCashfreeAuthorizationAttemptStatus(null, providerStatus),
+      providerStatus,
+    };
   }
 
   if (event.type === 'SUBSCRIPTION_PAYMENT_SUCCESS') {
