@@ -8,5 +8,9 @@
     "directory": "dist/client",
     "not_found_handling": "none",
     "binding": "ASSETS"
+  },
+  "vars": {
+    "CASHFREE_ENV": "sandbox",
+    "CASHFREE_API_VERSION": "2025-01-01"
   }
 }
