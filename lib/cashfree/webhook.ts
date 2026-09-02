@@ -1,0 +1,189 @@
+import { z } from 'zod';
+import { addPlanPeriod, getTrustedCashfreePlanById } from './plans.ts';
+
+const webhookSchema = z.object({
+  type: z.string().min(1),
+  event_time: z.iso.datetime({ offset: true }),
+  data: z.record(z.string(), z.unknown()),
+});
+
+type Attempt = {
+  advisor_id: string;
+  provider_plan_id: string;
+  provider_subscription_id: string;
+  expected_amount: number;
+  currency: string;
+  interval_type: string;
+  intervals: number;
+  last_event_at: string | null;
+};
+
+export type VerifiedWebhookDecision =
+  | { kind: 'ignore'; attemptStatus?: string; providerStatus?: string }
+  | {
+      kind: 'entitlement';
+      attemptStatus: string;
+      plan: 'MONTHLY' | 'YEARLY';
+      status: 'ACTIVE' | 'PAST_DUE' | 'CANCELLED' | 'EXPIRED';
+      periodEnd?: string;
+      providerStatus?: string;
+    };
+
+export class WebhookValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'WebhookValidationError';
+  }
+}
+
+function text(record: Record<string, unknown>, key: string) {
+  return typeof record[key] === 'string' ? record[key] : null;
+}
+
+function number(record: Record<string, unknown>, key: string) {
+  return typeof record[key] === 'number' ? record[key] : null;
+}
+
+function nestedRecord(record: Record<string, unknown>, key: string) {
+  const value = record[key];
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+export function parseCashfreeWebhook(raw: unknown) {
+  return webhookSchema.parse(raw);
+}
+
+export function getWebhookSubscriptionId(event: ReturnType<typeof parseCashfreeWebhook>) {
+  return (
+    text(event.data, 'subscription_id') ??
+    (nestedRecord(event.data, 'subscription_details')
+      ? text(nestedRecord(event.data, 'subscription_details')!, 'subscription_id')
+      : null)
+  );
+}
+
+export function decideVerifiedWebhookUpdate({
+  event,
+  attempt,
+  providerSubscription,
+}: {
+  event: ReturnType<typeof parseCashfreeWebhook>;
+  attempt: Attempt;
+  providerSubscription: {
+    subscription_id: string;
+    subscription_status?: string;
+    plan_details: {
+      plan_id: string;
+      plan_currency?: string;
+      plan_recurring_amount?: number;
+      plan_interval_type?: string | null;
+      plan_intervals?: number | null;
+    };
+  };
+}): VerifiedWebhookDecision {
+  const plan = getTrustedCashfreePlanById(attempt.provider_plan_id);
+  if (!plan || providerSubscription.subscription_id !== attempt.provider_subscription_id) {
+    throw new WebhookValidationError('Provider subscription binding mismatch.');
+  }
+  const providerPlan = providerSubscription.plan_details;
+  if (
+    providerPlan.plan_id !== plan.cashfreePlanId ||
+    providerPlan.plan_currency !== plan.currency ||
+    providerPlan.plan_recurring_amount !== plan.amount ||
+    providerPlan.plan_interval_type !== plan.intervalType ||
+    providerPlan.plan_intervals !== plan.intervals ||
+    Number(attempt.expected_amount) !== plan.amount ||
+    attempt.currency !== plan.currency ||
+    attempt.interval_type !== plan.intervalType ||
+    attempt.intervals !== plan.intervals
+  ) {
+    throw new WebhookValidationError('Provider plan or billing configuration mismatch.');
+  }
+
+  const providerStatus = providerSubscription.subscription_status;
+  if (event.type === 'SUBSCRIPTION_AUTH_STATUS') {
+    const authorization = nestedRecord(event.data, 'authorization_details');
+    return {
+      kind: 'ignore',
+      attemptStatus:
+        authorization && text(authorization, 'authorization_status') === 'ACTIVE'
+          ? 'AUTHORIZED'
+          : 'FAILED',
+      providerStatus,
+    };
+  }
+
+  if (event.type === 'SUBSCRIPTION_STATUS_CHANGED') {
+    if (providerStatus === 'EXPIRED' || providerStatus === 'COMPLETED') {
+      return {
+        kind: 'entitlement',
+        attemptStatus: 'EXPIRED',
+        plan: plan.entitlementPlan,
+        status: 'EXPIRED',
+        providerStatus,
+      };
+    }
+    if (providerStatus === 'CANCELLED' || providerStatus === 'CUSTOMER_CANCELLED') {
+      return {
+        kind: 'entitlement',
+        attemptStatus: 'CANCELLED',
+        plan: plan.entitlementPlan,
+        status: 'CANCELLED',
+        providerStatus,
+      };
+    }
+    return { kind: 'ignore', attemptStatus: 'AUTH_PENDING', providerStatus };
+  }
+
+  if (event.type === 'SUBSCRIPTION_PAYMENT_SUCCESS') {
+    const paymentType = text(event.data, 'payment_type');
+    const amount = number(event.data, 'payment_amount');
+    const currency = text(event.data, 'payment_currency');
+    const paymentStatus = text(event.data, 'payment_status');
+    if (paymentType === 'AUTH') {
+      return { kind: 'ignore', attemptStatus: 'AUTHORIZED', providerStatus };
+    }
+    if (amount !== plan.amount || currency !== plan.currency || paymentStatus !== 'SUCCESS') {
+      throw new WebhookValidationError(
+        'Successful payment details do not match the trusted plan.',
+      );
+    }
+    const periodStartValue =
+      text(event.data, 'payment_initiated_date') || text(event.data, 'payment_schedule_date');
+    const periodStart = periodStartValue ? new Date(periodStartValue) : new Date(event.event_time);
+    if (Number.isNaN(periodStart.getTime())) {
+      throw new WebhookValidationError('Payment period is invalid.');
+    }
+    return {
+      kind: 'entitlement',
+      attemptStatus: 'ACTIVE',
+      plan: plan.entitlementPlan,
+      status: 'ACTIVE',
+      periodEnd: addPlanPeriod(periodStart, plan).toISOString(),
+      providerStatus,
+    };
+  }
+
+  if (event.type === 'SUBSCRIPTION_PAYMENT_FAILED') {
+    return {
+      kind: 'entitlement',
+      attemptStatus: 'PAST_DUE',
+      plan: plan.entitlementPlan,
+      status: 'PAST_DUE',
+      providerStatus,
+    };
+  }
+
+  if (event.type === 'SUBSCRIPTION_PAYMENT_CANCELLED') {
+    return {
+      kind: 'entitlement',
+      attemptStatus: 'CANCELLED',
+      plan: plan.entitlementPlan,
+      status: 'CANCELLED',
+      providerStatus,
+    };
+  }
+  return { kind: 'ignore', providerStatus };
+}
