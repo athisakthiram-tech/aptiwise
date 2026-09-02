@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validateSubscriptionCheckoutRequest } from '../lib/cashfree/checkout.ts';
 import { getTrustedCashfreePlan } from '../lib/cashfree/plans.ts';
+import { getEarliestCashfreeFirstChargeTime } from '../lib/cashfree/schedule.ts';
 import {
   createCashfreeWebhookSignature,
   getCashfreeWebhookEventKey,
@@ -77,6 +78,21 @@ test('only logical monthly and yearly selections are allowlisted', () => {
   assert.equal(getTrustedCashfreePlan('yearly')?.cashfreePlanId, 'aptiwise_yearly_499');
   assert.equal(getTrustedCashfreePlan('aptiwise_monthly_49'), null);
   assert.equal(getTrustedCashfreePlan({ plan: 'monthly', amount: 1 }), null);
+});
+
+test('first charge requests the next IST calendar day at midnight', () => {
+  assert.equal(
+    getEarliestCashfreeFirstChargeTime(new Date('2026-09-02T10:00:00.000Z')),
+    '2026-09-02T18:30:00.000Z',
+  );
+  assert.equal(
+    getEarliestCashfreeFirstChargeTime(new Date('2026-09-02T18:45:00.000Z')),
+    '2026-09-03T18:30:00.000Z',
+  );
+});
+
+test('first charge scheduling rejects an invalid creation time', () => {
+  assert.throws(() => getEarliestCashfreeFirstChargeTime(new Date(Number.NaN)));
 });
 
 test('unauthenticated subscription creation is rejected', () => {

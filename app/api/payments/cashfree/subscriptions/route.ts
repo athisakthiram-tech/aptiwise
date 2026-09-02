@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createCashfreeSubscription } from '@/lib/cashfree/server';
 import { validateSubscriptionCheckoutRequest } from '@/lib/cashfree/checkout';
+import { getEarliestCashfreeFirstChargeTime } from '@/lib/cashfree/schedule';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -83,6 +84,7 @@ export async function POST(request: Request) {
         return_url: 'https://aptiwise.org/payment/return',
         notification_channel: ['EMAIL'],
       },
+      subscription_first_charge_time: getEarliestCashfreeFirstChargeTime(),
       subscription_expiry_time: expires.toISOString(),
     });
 
