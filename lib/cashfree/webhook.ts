@@ -35,7 +35,10 @@ export function getCashfreeAuthorizationAttemptStatus(
   return 'AUTH_PENDING';
 }
 
-export function isOlderCashfreeEvent(eventTime: string, lastEventAt: string | null) {
+export function isOlderCashfreeEvent(
+  eventTime: string,
+  lastEventAt: string | null,
+) {
   return Boolean(lastEventAt && new Date(eventTime) < new Date(lastEventAt));
 }
 
@@ -76,11 +79,16 @@ export function parseCashfreeWebhook(raw: unknown) {
   return webhookSchema.parse(raw);
 }
 
-export function getWebhookSubscriptionId(event: ReturnType<typeof parseCashfreeWebhook>) {
+export function getWebhookSubscriptionId(
+  event: ReturnType<typeof parseCashfreeWebhook>,
+) {
   return (
     text(event.data, 'subscription_id') ??
     (nestedRecord(event.data, 'subscription_details')
-      ? text(nestedRecord(event.data, 'subscription_details')!, 'subscription_id')
+      ? text(
+          nestedRecord(event.data, 'subscription_details')!,
+          'subscription_id',
+        )
       : null)
   );
 }
@@ -105,7 +113,11 @@ export function decideVerifiedWebhookUpdate({
   };
 }): VerifiedWebhookDecision {
   const plan = getTrustedCashfreePlanById(attempt.provider_plan_id);
-  if (!plan || providerSubscription.subscription_id !== attempt.provider_subscription_id) {
+  if (
+    !plan ||
+    providerSubscription.subscription_id !== attempt.provider_subscription_id ||
+    getWebhookSubscriptionId(event) !== attempt.provider_subscription_id
+  ) {
     throw new WebhookValidationError('Provider subscription binding mismatch.');
   }
   const providerPlan = providerSubscription.plan_details;
@@ -120,7 +132,9 @@ export function decideVerifiedWebhookUpdate({
     attempt.interval_type !== plan.intervalType ||
     attempt.intervals !== plan.intervals
   ) {
-    throw new WebhookValidationError('Provider plan or billing configuration mismatch.');
+    throw new WebhookValidationError(
+      'Provider plan or billing configuration mismatch.',
+    );
   }
 
   const providerStatus = providerSubscription.subscription_status;
@@ -146,7 +160,10 @@ export function decideVerifiedWebhookUpdate({
         providerStatus,
       };
     }
-    if (providerStatus === 'CANCELLED' || providerStatus === 'CUSTOMER_CANCELLED') {
+    if (
+      providerStatus === 'CANCELLED' ||
+      providerStatus === 'CUSTOMER_CANCELLED'
+    ) {
       return {
         kind: 'entitlement',
         attemptStatus: 'CANCELLED',
@@ -157,7 +174,10 @@ export function decideVerifiedWebhookUpdate({
     }
     return {
       kind: 'ignore',
-      attemptStatus: getCashfreeAuthorizationAttemptStatus(null, providerStatus),
+      attemptStatus: getCashfreeAuthorizationAttemptStatus(
+        null,
+        providerStatus,
+      ),
       providerStatus,
     };
   }
@@ -168,19 +188,34 @@ export function decideVerifiedWebhookUpdate({
     const currency = text(event.data, 'payment_currency');
     const paymentStatus = text(event.data, 'payment_status');
     if (paymentType === 'AUTH') {
-      return { kind: 'ignore', attemptStatus: 'AUTHORIZED', providerStatus };
+      return {
+        kind: 'ignore',
+        attemptStatus: getCashfreeAuthorizationAttemptStatus(
+          null,
+          providerStatus,
+        ),
+        providerStatus,
+      };
     }
-    if (amount !== plan.amount || currency !== plan.currency || paymentStatus !== 'SUCCESS') {
+    if (
+      paymentType !== 'CHARGE' ||
+      amount !== plan.amount ||
+      currency !== plan.currency ||
+      paymentStatus !== 'SUCCESS'
+    ) {
       throw new WebhookValidationError(
         'Successful payment details do not match the trusted plan.',
       );
     }
-    const periodStartValue =
-      text(event.data, 'payment_initiated_date') || text(event.data, 'payment_schedule_date');
-    const periodStart = periodStartValue ? new Date(periodStartValue) : new Date(event.event_time);
-    if (Number.isNaN(periodStart.getTime())) {
+    // Periodic billing is anchored to the signed charge schedule, not mandate
+    // creation, notification/initiation time, webhook arrival, or the current clock.
+    const scheduledDate = z.iso
+      .datetime({ offset: true })
+      .safeParse(text(event.data, 'payment_schedule_date'));
+    if (!scheduledDate.success) {
       throw new WebhookValidationError('Payment period is invalid.');
     }
+    const periodStart = new Date(scheduledDate.data);
     return {
       kind: 'entitlement',
       attemptStatus: 'ACTIVE',
@@ -192,6 +227,19 @@ export function decideVerifiedWebhookUpdate({
   }
 
   if (event.type === 'SUBSCRIPTION_PAYMENT_FAILED') {
+    if (text(event.data, 'payment_type') === 'AUTH') {
+      return {
+        kind: 'ignore',
+        attemptStatus: getCashfreeAuthorizationAttemptStatus(
+          'FAILED',
+          providerStatus,
+        ),
+        providerStatus,
+      };
+    }
+    if (text(event.data, 'payment_type') !== 'CHARGE') {
+      throw new WebhookValidationError('Unknown payment type.');
+    }
     return {
       kind: 'entitlement',
       attemptStatus: 'PAST_DUE',
@@ -202,6 +250,19 @@ export function decideVerifiedWebhookUpdate({
   }
 
   if (event.type === 'SUBSCRIPTION_PAYMENT_CANCELLED') {
+    if (text(event.data, 'payment_type') === 'AUTH') {
+      return {
+        kind: 'ignore',
+        attemptStatus: getCashfreeAuthorizationAttemptStatus(
+          'CANCELLED',
+          providerStatus,
+        ),
+        providerStatus,
+      };
+    }
+    if (text(event.data, 'payment_type') !== 'CHARGE') {
+      throw new WebhookValidationError('Unknown payment type.');
+    }
     return {
       kind: 'entitlement',
       attemptStatus: 'CANCELLED',

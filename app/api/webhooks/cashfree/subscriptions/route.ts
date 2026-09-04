@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { getCashfreeSubscription, getCashfreeWebhookSigningSecret } from '@/lib/cashfree/server';
+import { getCashfreeApplicationArgs } from '@/lib/cashfree/application';
+import {
+  getCashfreeSubscription,
+  getCashfreeWebhookSigningSecret,
+} from '@/lib/cashfree/server';
 import {
   getCashfreeWebhookEventKey,
   sha256Hex,
@@ -8,7 +12,6 @@ import {
 import {
   decideVerifiedWebhookUpdate,
   getWebhookSubscriptionId,
-  isOlderCashfreeEvent,
   parseCashfreeWebhook,
   WebhookValidationError,
 } from '@/lib/cashfree/webhook';
@@ -30,7 +33,8 @@ export async function POST(request: Request) {
     signature,
     secret: getCashfreeWebhookSigningSecret(),
   });
-  if (!valid) return NextResponse.json({ error: 'Invalid webhook.' }, { status: 400 });
+  if (!valid)
+    return NextResponse.json({ error: 'Invalid webhook.' }, { status: 400 });
 
   let event: ReturnType<typeof parseCashfreeWebhook>;
   try {
@@ -39,7 +43,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invalid webhook.' }, { status: 400 });
   }
   const subscriptionId = getWebhookSubscriptionId(event);
-  if (!subscriptionId) return NextResponse.json({ error: 'Invalid webhook.' }, { status: 400 });
+  if (!subscriptionId)
+    return NextResponse.json({ error: 'Invalid webhook.' }, { status: 400 });
 
   const admin = createAdminClient();
   const payloadHash = await sha256Hex(rawBody);
@@ -59,14 +64,23 @@ export async function POST(request: Request) {
     },
   );
   if (claimError) {
-    return NextResponse.json({ error: 'Webhook unavailable.' }, { status: 503 });
+    return NextResponse.json(
+      { error: 'Webhook unavailable.' },
+      { status: 503 },
+    );
   }
   const claim = Array.isArray(claimRows) ? claimRows[0] : claimRows;
   if (!claim || claim.payload_matches !== true) {
-    return NextResponse.json({ error: 'Invalid webhook identity.' }, { status: 400 });
+    return NextResponse.json(
+      { error: 'Invalid webhook identity.' },
+      { status: 400 },
+    );
   }
   if (!claim.claimed) {
-    if (claim.current_status === 'PROCESSED' || claim.current_status === 'REJECTED') {
+    if (
+      claim.current_status === 'PROCESSED' ||
+      claim.current_status === 'REJECTED'
+    ) {
       return NextResponse.json({ received: true });
     }
     return NextResponse.json(
@@ -84,29 +98,10 @@ export async function POST(request: Request) {
       .eq('environment', 'SANDBOX')
       .eq('provider_subscription_id', subscriptionId)
       .maybeSingle();
-    if (attemptError) throw new Error('Unable to load provider subscription binding.');
-    if (!attempt) throw new WebhookValidationError('Unknown provider subscription.');
-
-    const { data: latestAttempt, error: latestAttemptError } = await admin
-      .from('payment_subscription_attempts')
-      .select('id')
-      .eq('advisor_id', attempt.advisor_id)
-      .eq('provider', 'CASHFREE')
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .single();
-    if (latestAttemptError || !latestAttempt) {
-      throw new Error('Unable to validate the current provider binding.');
-    }
-
-    if (isOlderCashfreeEvent(event.event_time, attempt.last_event_at)) {
-      const { data: completed, error: completeError } = await admin.rpc(
-        'complete_cashfree_webhook_event',
-        { p_event_key: eventKey, p_claim_token: claimToken },
-      );
-      if (completeError || completed !== true) throw new Error('Webhook lease was lost.');
-      return NextResponse.json({ received: true });
-    }
+    if (attemptError)
+      throw new Error('Unable to load provider subscription binding.');
+    if (!attempt)
+      throw new WebhookValidationError('Unknown provider subscription.');
 
     const providerSubscription = await getCashfreeSubscription(subscriptionId);
     const decision = decideVerifiedWebhookUpdate({
@@ -114,37 +109,24 @@ export async function POST(request: Request) {
       attempt,
       providerSubscription,
     });
-    if (decision.kind === 'entitlement' && latestAttempt.id === attempt.id) {
-      const subscriptionUpdate = {
-        advisor_id: attempt.advisor_id,
-        plan: decision.plan,
-        status: decision.status,
-        current_period_end: decision.periodEnd ?? null,
-        provider: 'CASHFREE',
-        provider_subscription_id: subscriptionId,
-        updated_at: new Date().toISOString(),
-      };
-      const { error: entitlementError } = await admin
-        .from('subscriptions')
-        .upsert(subscriptionUpdate, { onConflict: 'advisor_id' });
-      if (entitlementError) throw new Error('Entitlement update failed.');
-    }
-    const { error: attemptUpdateError } = await admin
-      .from('payment_subscription_attempts')
-      .update({
-        status: decision.attemptStatus ?? attempt.status,
-        provider_status: decision.providerStatus ?? providerSubscription.subscription_status ?? null,
-        last_event_at: event.event_time,
-      })
-      .eq('id', attempt.id)
-      .eq('advisor_id', attempt.advisor_id);
-    if (attemptUpdateError) throw new Error('Subscription state update failed.');
-
-    const { data: completed, error: completeError } = await admin.rpc(
-      'complete_cashfree_webhook_event',
-      { p_event_key: eventKey, p_claim_token: claimToken },
+    const { data: appliedRows, error: applyError } = await admin.rpc(
+      'apply_cashfree_webhook_event',
+      getCashfreeApplicationArgs(
+        event,
+        decision,
+        attempt.id,
+        eventKey,
+        claimToken,
+      ),
     );
-    if (completeError || completed !== true) throw new Error('Webhook lease was lost.');
+    if (applyError) throw new Error('Atomic webhook application failed.');
+    const applied = Array.isArray(appliedRows) ? appliedRows[0] : appliedRows;
+    if (
+      !applied ||
+      !['APPLIED', 'DUPLICATE_PAYMENT'].includes(applied.outcome)
+    ) {
+      throw new Error('Webhook lease was lost.');
+    }
     return NextResponse.json({ received: true });
   } catch (error) {
     if (error instanceof WebhookValidationError) {
@@ -153,7 +135,10 @@ export async function POST(request: Request) {
         p_claim_token: claimToken,
         p_error_code: 'INVALID_PROVIDER_EVENT',
       });
-      return NextResponse.json({ error: 'Invalid webhook event.' }, { status: 400 });
+      return NextResponse.json(
+        { error: 'Invalid webhook event.' },
+        { status: 400 },
+      );
     }
     await admin.rpc('fail_cashfree_webhook_event', {
       p_event_key: eventKey,
@@ -161,6 +146,9 @@ export async function POST(request: Request) {
       p_error_code: 'RETRYABLE_PROCESSING_FAILURE',
       p_retry_after_seconds: 30,
     });
-    return NextResponse.json({ error: 'Webhook processing failed.' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Webhook processing failed.' },
+      { status: 500 },
+    );
   }
 }

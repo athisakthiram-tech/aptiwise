@@ -15,7 +15,10 @@ export async function GET() {
       { status: 401, headers: { 'Cache-Control': 'private, no-store' } },
     );
   }
-  const [{ data: subscription }, { data: attempt }] = await Promise.all([
+  const [
+    { data: subscription, error: subscriptionError },
+    { data: attempt, error: attemptError },
+  ] = await Promise.all([
     supabase
       .from('subscriptions')
       .select('plan,status,current_period_end')
@@ -29,6 +32,12 @@ export async function GET() {
       .limit(1)
       .maybeSingle(),
   ]);
+  if (subscriptionError || attemptError) {
+    return NextResponse.json(
+      { error: 'Payment status is temporarily unavailable. Please try again.' },
+      { status: 503, headers: { 'Cache-Control': 'private, no-store' } },
+    );
+  }
   return NextResponse.json(
     { subscription, attempt },
     { headers: { 'Cache-Control': 'private, no-store, max-age=0' } },

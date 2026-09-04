@@ -2,14 +2,13 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-
-type StatusPayload = {
-  subscription: { plan: string; status: string; current_period_end: string | null } | null;
-  attempt: { logical_plan: string; status: string; provider_status: string | null } | null;
-};
+import {
+  getPaymentStatusMessage,
+  type PaymentStatusPayload,
+} from '@/lib/cashfree/payment-status';
 
 export function PaymentReturnStatus() {
-  const [status, setStatus] = useState<StatusPayload | null>(null);
+  const [status, setStatus] = useState<PaymentStatusPayload | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -23,9 +22,13 @@ export function PaymentReturnStatus() {
           cache: 'no-store',
         });
         if (!response.ok) throw new Error('Status unavailable');
-        const value = (await response.json()) as StatusPayload;
+        const value = (await response.json()) as PaymentStatusPayload;
         if (!cancelled) setStatus(value);
-        if (!cancelled && value.subscription?.status !== 'ACTIVE' && attempts < 8) {
+        if (
+          !cancelled &&
+          value.subscription?.status !== 'ACTIVE' &&
+          attempts < 8
+        ) {
           window.setTimeout(poll, 2500);
         }
       } catch {
@@ -39,30 +42,25 @@ export function PaymentReturnStatus() {
   }, []);
 
   const active = status?.subscription?.status === 'ACTIVE';
-  const cancelled = status?.attempt?.status === 'CANCELLED';
-  const unsuccessful = ['FAILED', 'PAST_DUE', 'EXPIRED'].includes(status?.attempt?.status ?? '');
+  const message = getPaymentStatusMessage(status, failed);
   return (
     <div className="surface mx-auto max-w-lg p-6 text-center sm:p-8">
       <h1 className="text-2xl font-semibold tracking-tight text-slate-950">
-        {active
-          ? 'Your AptiWise plan is active'
-          : cancelled
-            ? 'Checkout was cancelled'
-            : unsuccessful || failed
-              ? 'We could not confirm the subscription'
-              : 'Confirming your subscription'}
+        {message.title}
       </h1>
       <p className="mt-3 text-sm leading-6 text-slate-600" aria-live="polite">
-        {active
-          ? 'Your verified Cashfree payment has been received.'
-          : 'Cashfree confirmation can take a moment. Access changes only after a verified payment webhook.'}
+        {message.description}
       </p>
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-center">
         <Link className="primary-button" href="/dashboard">
           Go to dashboard
         </Link>
-        {!active ? (
-          <button className="secondary-button" onClick={() => window.location.reload()} type="button">
+        {!active || failed ? (
+          <button
+            className="secondary-button"
+            onClick={() => window.location.reload()}
+            type="button"
+          >
             Check again
           </button>
         ) : null}
