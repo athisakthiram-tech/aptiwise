@@ -10,7 +10,7 @@
     "binding": "ASSETS"
   },
   "vars": {
-    "CASHFREE_ENV": "sandbox",
+    "CASHFREE_ENV": "production",
     "CASHFREE_API_VERSION": "2025-01-01"
   }
 }
