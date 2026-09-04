@@ -1,13 +1,7 @@
-import {
-  getCashfreePlanConfiguration,
-  type CashfreeRuntimeConfig,
-} from './config.ts';
-
 export type AptiWisePlanSelection = 'monthly' | 'yearly';
 
 export type TrustedCashfreePlan = {
   selection: AptiWisePlanSelection;
-  cashfreePlanId: string;
   entitlementPlan: 'MONTHLY' | 'YEARLY';
   amount: number;
   currency: 'INR';
@@ -16,12 +10,10 @@ export type TrustedCashfreePlan = {
 };
 
 export function getTrustedCashfreePlans(
-  config: Pick<CashfreeRuntimeConfig, 'monthlyPlanId' | 'yearlyPlanId'>,
 ): Record<AptiWisePlanSelection, TrustedCashfreePlan> {
   return {
   monthly: {
     selection: 'monthly',
-    cashfreePlanId: config.monthlyPlanId,
     entitlementPlan: 'MONTHLY',
     amount: 49,
     currency: 'INR',
@@ -30,7 +22,6 @@ export function getTrustedCashfreePlans(
   },
   yearly: {
     selection: 'yearly',
-    cashfreePlanId: config.yearlyPlanId,
     entitlementPlan: 'YEARLY',
     amount: 499,
     currency: 'INR',
@@ -42,24 +33,10 @@ export function getTrustedCashfreePlans(
 
 export function getTrustedCashfreePlan(
   value: unknown,
-  config: Pick<CashfreeRuntimeConfig, 'monthlyPlanId' | 'yearlyPlanId'> =
-    getCashfreePlanConfiguration(),
 ): TrustedCashfreePlan | null {
   return value === 'monthly' || value === 'yearly'
-    ? getTrustedCashfreePlans(config)[value]
+    ? getTrustedCashfreePlans()[value]
     : null;
-}
-
-export function getTrustedCashfreePlanById(
-  planId: unknown,
-  config: Pick<CashfreeRuntimeConfig, 'monthlyPlanId' | 'yearlyPlanId'> =
-    getCashfreePlanConfiguration(),
-) {
-  return (
-    Object.values(getTrustedCashfreePlans(config)).find(
-      (plan) => plan.cashfreePlanId === planId,
-    ) ?? null
-  );
 }
 
 export function addPlanPeriod(start: Date, plan: TrustedCashfreePlan) {

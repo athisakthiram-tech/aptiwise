@@ -25,39 +25,33 @@ export function getPaymentStatusMessage(
     return {
       title: 'Your AptiWise plan is active',
       description:
-        'Your account currently has paid access. Any new mandate authorization is separate and does not by itself confirm a new subscription payment.',
+        'Your one-time plan payment is confirmed and paid access is active until the date shown on your dashboard.',
     };
   const state = status?.attempt?.status ?? status?.subscription?.status;
   if (state === 'CANCELLED')
     return {
-      title: 'Subscription checkout cancelled',
+      title: 'Payment cancelled',
       description:
-        'This checkout or subscription was cancelled. The ₹1 authorization does not count as a paid plan payment.',
+        'This checkout was cancelled and no paid access was granted.',
     };
   if (state === 'EXPIRED')
     return {
-      title: 'Subscription expired',
+      title: 'Paid access expired',
       description:
-        'This checkout or subscription has expired. No active paid plan is confirmed.',
+        'Your paid access period has ended. Make a new one-time payment to renew.',
     };
   if (state === 'PAST_DUE' || state === 'FAILED')
     return {
       title:
         state === 'PAST_DUE'
-          ? 'Subscription payment failed'
-          : 'Authorization or payment failed',
+          ? 'Payment failed'
+          : 'Payment failed',
       description:
         'Cashfree reported an unsuccessful attempt. Paid access has not been confirmed. Check your payment status before trying another checkout.',
-    };
-  if (state === 'AUTHORIZED')
-    return {
-      title: 'Mandate authorized — payment pending',
-      description:
-        'Your mandate is authorized, but the scheduled subscription payment is pending. The ₹1 authorization is not your ₹49 monthly or ₹499 yearly plan payment. Paid access starts only after a verified successful subscription charge.',
     };
   return {
     title: 'Awaiting Cashfree confirmation',
     description:
-      'Authorization and payment are separate steps. Bank approval or the scheduled charge may take longer than this visit. The ₹1 authorization does not unlock paid access. You can return to your dashboard and check again later.',
+      'Your payment is pending verification. Paid access starts only after Cashfree confirms a successful payment.',
   };
 }

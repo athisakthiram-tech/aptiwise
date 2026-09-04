@@ -48,30 +48,10 @@ export function getCashfreePlanConfiguration(
   }
 
   const selected = ENVIRONMENT_CONFIG[environment];
-  const monthlyPlanId = required(
-    source.CASHFREE_MONTHLY_PLAN_ID,
-    'CASHFREE_MONTHLY_PLAN_ID',
-  );
-  const yearlyPlanId = required(
-    source.CASHFREE_YEARLY_PLAN_ID,
-    'CASHFREE_YEARLY_PLAN_ID',
-  );
-  if (monthlyPlanId === yearlyPlanId) {
-    throw new Error('Cashfree monthly and yearly plan IDs must be different.');
-  }
-  if (
-    selected.forbiddenPlanMarker.test(monthlyPlanId) ||
-    selected.forbiddenPlanMarker.test(yearlyPlanId)
-  ) {
-    throw new Error('Cashfree plan IDs appear to target the wrong environment.');
-  }
-
   return {
     environment: environment as CashfreeEnvironment,
     databaseEnvironment: selected.databaseEnvironment as CashfreeDatabaseEnvironment,
     baseUrl: selected.baseUrl,
-    monthlyPlanId,
-    yearlyPlanId,
   };
 }
 

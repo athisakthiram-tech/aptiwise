@@ -24,15 +24,18 @@ export async function getLeadEntitlement(
       : Promise.resolve({ count: knownLeadCount }),
     supabase
       .from('subscriptions')
-      .select('status')
+      .select('status,current_period_end')
       .eq('advisor_id', advisorId)
       .maybeSingle(),
   ]);
   const subscription = subscriptionResult.data as Pick<
     Subscription,
-    'status'
+    'status' | 'current_period_end'
   > | null;
-  const hasUnlimitedLeads = subscription?.status === 'ACTIVE';
+  const hasUnlimitedLeads =
+    subscription?.status === 'ACTIVE' &&
+    !!subscription.current_period_end &&
+    new Date(subscription.current_period_end).getTime() > Date.now();
   const leadCount = countResult.count ?? knownLeadCount ?? 0;
   return {
     leadCount,

@@ -27,7 +27,7 @@ export async function GET() {
       .eq('advisor_id', user.id)
       .maybeSingle(),
     supabase
-      .from('payment_subscription_attempts')
+      .from('payment_order_attempts')
       .select('logical_plan,status,provider_status,created_at')
       .eq('advisor_id', user.id)
       .eq('environment', cashfree.databaseEnvironment)

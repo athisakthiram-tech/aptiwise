@@ -8,8 +8,8 @@ type PlanSelection = 'monthly' | 'yearly';
 declare global {
   interface Window {
     Cashfree?: (options: { mode: 'sandbox' | 'production' }) => {
-      subscriptionsCheckout: (options: {
-        subsSessionId: string;
+      checkout: (options: {
+        paymentSessionId: string;
         redirectTarget: '_self';
       }) => Promise<{ error?: { message?: string } }>;
     };
@@ -60,27 +60,27 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
     setPending(true);
     setError(null);
     try {
-      const response = await fetch('/api/payments/cashfree/subscriptions', {
+      const response = await fetch('/api/payments/cashfree/orders', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan: selectedPlan, phone }),
       });
       const result: {
-        subscriptionSessionId?: string;
+        paymentSessionId?: string;
         mode?: 'sandbox' | 'production';
         error?: string;
       } =
         await response.json();
-      if (!response.ok || !result.subscriptionSessionId || !result.mode) {
+      if (!response.ok || !result.paymentSessionId || !result.mode) {
         throw new Error(result.error || 'Unable to start checkout.');
       }
       await loadCashfreeSdk();
       if (!window.Cashfree) throw new Error('Secure checkout could not be loaded.');
       const checkoutResult = await window
         .Cashfree({ mode: result.mode })
-        .subscriptionsCheckout({
-          subsSessionId: result.subscriptionSessionId,
+        .checkout({
+          paymentSessionId: result.paymentSessionId,
           redirectTarget: '_self',
         });
       if (checkoutResult.error) {
@@ -136,6 +136,9 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
         <p className="mt-2 text-sm leading-6 text-slate-600">
           Continue managing unlimited leads with AptiWise.
         </p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">
+          Free includes up to 10 stored leads. Paid access does not renew automatically.
+        </p>
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <button
@@ -148,10 +151,10 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
               <Check aria-hidden="true" className="absolute right-3 top-3 size-4 text-emerald-700" />
             ) : null}
             <span className="block text-lg font-semibold text-slate-950">
-              ₹49 / month
+            ₹49 for 1 month
             </span>
             <span className="mt-1 block text-sm text-slate-500">
-              Less than ₹2 per day
+              One-time payment
             </span>
           </button>
           <button
@@ -164,7 +167,7 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
               <Check aria-hidden="true" className="absolute right-3 top-3 size-4 text-emerald-700" />
             ) : null}
             <span className="block text-lg font-semibold text-slate-950">
-              ₹499 / year
+              ₹499 for 1 year
             </span>
             <span className="mt-1 block text-sm font-medium text-emerald-700">
               Best value
@@ -174,7 +177,7 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
 
         <label className="mt-5 block">
           <span className="mb-2 block text-sm font-medium text-slate-700">
-            Mobile number for mandate setup
+            Mobile number for secure checkout
           </span>
           <input
             autoComplete="tel"
@@ -188,6 +191,9 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
         </label>
         <p className="mt-2 text-xs leading-5 text-slate-500">
           Secure Cashfree checkout. AptiWise never collects your UPI PIN or banking credentials.
+        </p>
+        <p className="mt-1 text-xs leading-5 text-slate-500">
+          Payments do not renew automatically. Pay again when your access period ends.
         </p>
 
         {error ? (
