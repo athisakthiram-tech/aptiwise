@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCashfreeRuntimeConfig } from '@/lib/cashfree/config';
-import { parseCashfreePaymentWebhook } from '@/lib/cashfree/pg-webhook';
+import { isSupportedCashfreePaymentWebhookVersion, parseCashfreePaymentWebhook } from '@/lib/cashfree/pg-webhook';
 import { getCashfreeOrder, getCashfreeOrderPayments, getCashfreeWebhookSigningSecret } from '@/lib/cashfree/server';
 import { getCashfreeWebhookEventKey, namespaceCashfreeWebhookEventKey, sha256Hex, verifyCashfreeWebhookSignature } from '@/lib/cashfree/security';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const rawBody = await request.text();
   const signature = request.headers.get('x-webhook-signature');
   const timestamp = request.headers.get('x-webhook-timestamp');
-  if (!signature || !timestamp || request.headers.get('x-webhook-version') !== config.apiVersion ||
+  if (!signature || !timestamp || !isSupportedCashfreePaymentWebhookVersion(request.headers.get('x-webhook-version')) ||
     !(await verifyCashfreeWebhookSignature({ timestamp, rawBody, signature, secret: getCashfreeWebhookSigningSecret() })))
     return NextResponse.json({ error: 'Invalid webhook.' }, { status: 400 });
 

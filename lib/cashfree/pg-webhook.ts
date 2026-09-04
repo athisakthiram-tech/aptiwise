@@ -1,5 +1,11 @@
 import { z } from 'zod';
 
+const supportedWebhookVersions = new Set(['2023-08-01', '2025-01-01']);
+
+export function isSupportedCashfreePaymentWebhookVersion(value: string | null) {
+  return value !== null && supportedWebhookVersions.has(value);
+}
+
 const schema = z.object({
   type: z.enum(['PAYMENT_SUCCESS_WEBHOOK', 'PAYMENT_FAILED_WEBHOOK', 'PAYMENT_USER_DROPPED_WEBHOOK']),
   event_time: z.iso.datetime({ offset: true }),
