@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { getCashfreeApplicationArgs } from '../lib/cashfree/application.ts';
+import {
+  getCashfreePlanConfiguration,
+  getCashfreeRuntimeConfig,
+} from '../lib/cashfree/config.ts';
 import { validateSubscriptionCheckoutRequest } from '../lib/cashfree/checkout.ts';
 import {
   addPlanPeriod,
@@ -13,6 +17,7 @@ import { getEarliestCashfreeFirstChargeTime } from '../lib/cashfree/schedule.ts'
 import {
   createCashfreeWebhookSignature,
   getCashfreeWebhookEventKey,
+  namespaceCashfreeWebhookEventKey,
   verifyCashfreeWebhookSignature,
 } from '../lib/cashfree/security.ts';
 import {
@@ -21,6 +26,22 @@ import {
   isOlderCashfreeEvent,
   parseCashfreeWebhook,
 } from '../lib/cashfree/webhook.ts';
+
+process.env.CASHFREE_ENV = 'sandbox';
+process.env.CASHFREE_API_VERSION = '2025-01-01';
+process.env.CASHFREE_CLIENT_ID = 'test-only-client-id';
+process.env.CASHFREE_CLIENT_SECRET = 'test-only-client-secret';
+process.env.CASHFREE_MONTHLY_PLAN_ID = 'aptiwise_monthly_49';
+process.env.CASHFREE_YEARLY_PLAN_ID = 'aptiwise_yearly_499';
+
+const configuration = (environment: 'sandbox' | 'production') => ({
+  CASHFREE_ENV: environment,
+  CASHFREE_API_VERSION: '2025-01-01',
+  CASHFREE_CLIENT_ID: 'test-only-client-id',
+  CASHFREE_CLIENT_SECRET: 'test-only-client-secret',
+  CASHFREE_MONTHLY_PLAN_ID: 'aptiwise_monthly_49',
+  CASHFREE_YEARLY_PLAN_ID: 'aptiwise_yearly_499',
+});
 
 const user = { id: 'advisor-a', email: 'advisor@example.test' };
 const providerSubscription = {
@@ -92,6 +113,54 @@ test('only logical monthly and yearly selections are allowlisted', () => {
   );
   assert.equal(getTrustedCashfreePlan('aptiwise_monthly_49'), null);
   assert.equal(getTrustedCashfreePlan({ plan: 'monthly', amount: 1 }), null);
+});
+
+test('Cashfree environment selects only the matching fixed API host', () => {
+  const sandbox = getCashfreeRuntimeConfig(configuration('sandbox'));
+  const production = getCashfreeRuntimeConfig(configuration('production'));
+  assert.equal(sandbox.baseUrl, 'https://sandbox.cashfree.com/pg');
+  assert.equal(sandbox.databaseEnvironment, 'SANDBOX');
+  assert.equal(production.baseUrl, 'https://api.cashfree.com/pg');
+  assert.equal(production.databaseEnvironment, 'PRODUCTION');
+  assert.equal(sandbox.apiVersion, '2025-01-01');
+  assert.equal(production.apiVersion, '2025-01-01');
+});
+
+test('Cashfree configuration rejects invalid environments and crossed plan markers', () => {
+  assert.throws(() =>
+    getCashfreeRuntimeConfig({
+      ...configuration('sandbox'),
+      CASHFREE_ENV: 'staging',
+    }),
+  );
+  assert.throws(() =>
+    getCashfreePlanConfiguration({
+      ...configuration('production'),
+      CASHFREE_MONTHLY_PLAN_ID: 'aptiwise_test_monthly',
+    }),
+  );
+  assert.throws(() =>
+    getCashfreePlanConfiguration({
+      ...configuration('sandbox'),
+      CASHFREE_YEARLY_PLAN_ID: 'aptiwise_live_yearly',
+    }),
+  );
+});
+
+test('sandbox and production webhook identities cannot cross-match', () => {
+  const providerKey = 'provider-event-key';
+  assert.equal(
+    namespaceCashfreeWebhookEventKey(providerKey, 'sandbox'),
+    providerKey,
+  );
+  assert.equal(
+    namespaceCashfreeWebhookEventKey(providerKey, 'production'),
+    `PRODUCTION:${providerKey}`,
+  );
+  assert.notEqual(
+    namespaceCashfreeWebhookEventKey(providerKey, 'sandbox'),
+    namespaceCashfreeWebhookEventKey(providerKey, 'production'),
+  );
 });
 
 test('first charge requests the next IST calendar day at midnight', () => {
@@ -827,4 +896,22 @@ test('HTTP handler has no entitlement/checkout writes outside the atomic RPC', (
     source.indexOf('verifyCashfreeWebhookSignature({') <
       source.indexOf("'claim_cashfree_webhook_event'"),
   );
+});
+
+test('environment-aware atomic migration scopes trusted processing and preserves grants', () => {
+  const source = readFileSync(
+    new URL(
+      '../supabase/migrations/202609040001_cashfree_environment_support.sql',
+      import.meta.url,
+    ),
+    'utf8',
+  );
+  assert.match(source, /v_attempt\.environment/);
+  assert.match(source, /environment = v_attempt\.environment/);
+  assert.match(source, /'CASHFREE:' \|\| v_attempt\.environment/);
+  assert.match(source, /values \('CASHFREE',v_attempt\.environment/);
+  assert.doesNotMatch(source, /environment = 'SANDBOX'/);
+  assert.doesNotMatch(source, /environment = 'PRODUCTION'/);
+  assert.match(source, /revoke all on function[\s\S]*from public, anon, authenticated/);
+  assert.match(source, /grant execute on function[\s\S]*to service_role/);
 });

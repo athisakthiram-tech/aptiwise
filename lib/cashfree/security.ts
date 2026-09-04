@@ -84,3 +84,12 @@ export function getCashfreeWebhookEventKey(
 ) {
   return idempotencyKey?.trim() || payloadHash;
 }
+
+export function namespaceCashfreeWebhookEventKey(
+  eventKey: string,
+  environment: 'sandbox' | 'production',
+) {
+  // Existing sandbox events predate environment namespacing. Retaining their
+  // keys prevents a previously processed sandbox delivery from being replayed.
+  return environment === 'sandbox' ? eventKey : `PRODUCTION:${eventKey}`;
+}

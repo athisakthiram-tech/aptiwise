@@ -1,7 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-
-const CASHFREE_SANDBOX_BASE_URL = 'https://sandbox.cashfree.com/pg';
+import { getCashfreeRuntimeConfig } from './config.ts';
 
 const cashfreeSubscriptionSchema = z.object({
   subscription_id: z.string().min(1),
@@ -19,29 +18,16 @@ const cashfreeSubscriptionSchema = z.object({
 
 export type CashfreeSubscription = z.infer<typeof cashfreeSubscriptionSchema>;
 
-function getCashfreeConfig() {
-  const environment = process.env.CASHFREE_ENV;
-  const clientId = process.env.CASHFREE_CLIENT_ID;
-  const clientSecret = process.env.CASHFREE_CLIENT_SECRET;
-  const apiVersion = process.env.CASHFREE_API_VERSION;
-  if (environment !== 'sandbox') {
-    throw new Error('Cashfree integration is restricted to sandbox mode.');
-  }
-  if (!clientId || !clientSecret || apiVersion !== '2025-01-01') {
-    throw new Error('Cashfree sandbox environment is not configured.');
-  }
-  return { clientId, clientSecret, apiVersion };
-}
-
 async function cashfreeRequest(path: string, init: RequestInit) {
-  const { clientId, clientSecret, apiVersion } = getCashfreeConfig();
+  const { clientId, clientSecret, apiVersion, baseUrl } =
+    getCashfreeRuntimeConfig();
   const headers = new Headers(init.headers);
   headers.set('accept', 'application/json');
   headers.set('content-type', 'application/json');
   headers.set('x-api-version', apiVersion);
   headers.set('x-client-id', clientId);
   headers.set('x-client-secret', clientSecret);
-  const response = await fetch(`${CASHFREE_SANDBOX_BASE_URL}${path}`, {
+  const response = await fetch(`${baseUrl}${path}`, {
     ...init,
     cache: 'no-store',
     headers,
@@ -71,6 +57,6 @@ export async function getCashfreeSubscription(subscriptionId: string) {
 }
 
 export function getCashfreeWebhookSigningSecret() {
-  const secret = getCashfreeConfig().clientSecret;
+  const secret = getCashfreeRuntimeConfig().clientSecret;
   return secret;
 }

@@ -11,6 +11,8 @@
   },
   "vars": {
     "CASHFREE_ENV": "sandbox",
-    "CASHFREE_API_VERSION": "2025-01-01"
+    "CASHFREE_API_VERSION": "2025-01-01",
+    "CASHFREE_MONTHLY_PLAN_ID": "aptiwise_monthly_49",
+    "CASHFREE_YEARLY_PLAN_ID": "aptiwise_yearly_499"
   }
 }

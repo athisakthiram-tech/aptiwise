@@ -6,6 +6,7 @@ import {
 } from '@/lib/cashfree/server';
 import {
   getCashfreeWebhookEventKey,
+  namespaceCashfreeWebhookEventKey,
   sha256Hex,
   verifyCashfreeWebhookSignature,
 } from '@/lib/cashfree/security';
@@ -16,10 +17,12 @@ import {
   WebhookValidationError,
 } from '@/lib/cashfree/webhook';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getCashfreeRuntimeConfig } from '@/lib/cashfree/config';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
+  const cashfree = getCashfreeRuntimeConfig();
   const rawBody = await request.text();
   const signature = request.headers.get('x-webhook-signature');
   const timestamp = request.headers.get('x-webhook-timestamp');
@@ -48,9 +51,14 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
   const payloadHash = await sha256Hex(rawBody);
-  const eventKey = getCashfreeWebhookEventKey(
+  const providerEventKey = getCashfreeWebhookEventKey(
     request.headers.get('x-idempotency-key'),
     payloadHash,
+  );
+  // Preserve historical sandbox keys while namespacing Live deliveries.
+  const eventKey = namespaceCashfreeWebhookEventKey(
+    providerEventKey,
+    cashfree.environment,
   );
   const { data: claimRows, error: claimError } = await admin.rpc(
     'claim_cashfree_webhook_event',
@@ -95,7 +103,7 @@ export async function POST(request: Request) {
       .from('payment_subscription_attempts')
       .select('*')
       .eq('provider', 'CASHFREE')
-      .eq('environment', 'SANDBOX')
+      .eq('environment', cashfree.databaseEnvironment)
       .eq('provider_subscription_id', subscriptionId)
       .maybeSingle();
     if (attemptError)
@@ -108,6 +116,7 @@ export async function POST(request: Request) {
       event,
       attempt,
       providerSubscription,
+      config: cashfree,
     });
     const { data: appliedRows, error: applyError } = await admin.rpc(
       'apply_cashfree_webhook_event',

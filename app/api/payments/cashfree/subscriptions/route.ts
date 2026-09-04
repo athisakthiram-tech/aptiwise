@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createCashfreeSubscription } from '@/lib/cashfree/server';
 import { validateSubscriptionCheckoutRequest } from '@/lib/cashfree/checkout';
 import { getEarliestCashfreeFirstChargeTime } from '@/lib/cashfree/schedule';
+import { getCashfreeRuntimeConfig } from '@/lib/cashfree/config';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 
@@ -10,6 +11,7 @@ export const dynamic = 'force-dynamic';
 const privateHeaders = { 'Cache-Control': 'private, no-store, max-age=0' };
 
 export async function POST(request: Request) {
+  const cashfree = getCashfreeRuntimeConfig();
   const supabase = await createClient();
   const {
     data: { user },
@@ -19,6 +21,7 @@ export async function POST(request: Request) {
   const checkout = validateSubscriptionCheckoutRequest(
     authError || !user ? null : user,
     input,
+    cashfree,
   );
   if (!checkout.ok && checkout.status === 401) {
     return NextResponse.json(
@@ -40,7 +43,7 @@ export async function POST(request: Request) {
   const attempt = {
     advisor_id: authenticatedUser.id,
     provider: 'CASHFREE',
-    environment: 'SANDBOX',
+    environment: cashfree.databaseEnvironment,
     logical_plan: plan.entitlementPlan,
     provider_plan_id: plan.cashfreePlanId,
     provider_subscription_id: subscriptionId,
@@ -102,11 +105,15 @@ export async function POST(request: Request) {
         provider_status: created.subscription_status ?? null,
       })
       .eq('provider_subscription_id', subscriptionId)
+      .eq('environment', cashfree.databaseEnvironment)
       .eq('advisor_id', authenticatedUser.id);
     if (updateError) throw new Error('Unable to persist provider checkout state.');
 
     return NextResponse.json(
-      { subscriptionSessionId: created.subscription_session_id, mode: 'sandbox' },
+      {
+        subscriptionSessionId: created.subscription_session_id,
+        mode: cashfree.environment,
+      },
       { headers: privateHeaders },
     );
   } catch {
@@ -114,9 +121,10 @@ export async function POST(request: Request) {
       .from('payment_subscription_attempts')
       .update({ status: 'FAILED' })
       .eq('provider_subscription_id', subscriptionId)
+      .eq('environment', cashfree.databaseEnvironment)
       .eq('advisor_id', authenticatedUser.id);
     return NextResponse.json(
-      { error: 'Cashfree sandbox checkout is temporarily unavailable.' },
+      { error: 'Cashfree checkout is temporarily unavailable.' },
       { status: 502, headers: privateHeaders },
     );
   }

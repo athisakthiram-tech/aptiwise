@@ -7,7 +7,7 @@ type PlanSelection = 'monthly' | 'yearly';
 
 declare global {
   interface Window {
-    Cashfree?: (options: { mode: 'sandbox' }) => {
+    Cashfree?: (options: { mode: 'sandbox' | 'production' }) => {
       subscriptionsCheckout: (options: {
         subsSessionId: string;
         redirectTarget: '_self';
@@ -66,15 +66,19 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan: selectedPlan, phone }),
       });
-      const result: { subscriptionSessionId?: string; error?: string } =
+      const result: {
+        subscriptionSessionId?: string;
+        mode?: 'sandbox' | 'production';
+        error?: string;
+      } =
         await response.json();
-      if (!response.ok || !result.subscriptionSessionId) {
+      if (!response.ok || !result.subscriptionSessionId || !result.mode) {
         throw new Error(result.error || 'Unable to start checkout.');
       }
       await loadCashfreeSdk();
       if (!window.Cashfree) throw new Error('Secure checkout could not be loaded.');
       const checkoutResult = await window
-        .Cashfree({ mode: 'sandbox' })
+        .Cashfree({ mode: result.mode })
         .subscriptionsCheckout({
           subsSessionId: result.subscriptionSessionId,
           redirectTarget: '_self',
@@ -183,7 +187,7 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
           />
         </label>
         <p className="mt-2 text-xs leading-5 text-slate-500">
-          Sandbox checkout only. AptiWise never collects your UPI PIN or banking credentials.
+          Secure Cashfree checkout. AptiWise never collects your UPI PIN or banking credentials.
         </p>
 
         {error ? (
@@ -205,7 +209,7 @@ export function SubscriptionModal({ open, onClose }: SubscriptionModalProps) {
                 Opening secure checkout…
               </span>
             ) : (
-              'Upgrade in sandbox'
+              'Upgrade'
             )}
           </button>
           <button

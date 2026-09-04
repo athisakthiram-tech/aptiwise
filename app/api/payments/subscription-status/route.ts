@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { getCashfreeRuntimeConfig } from '@/lib/cashfree/config';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const cashfree = getCashfreeRuntimeConfig();
   const supabase = await createClient();
   const {
     data: { user },
@@ -28,6 +30,7 @@ export async function GET() {
       .from('payment_subscription_attempts')
       .select('logical_plan,status,provider_status,created_at')
       .eq('advisor_id', user.id)
+      .eq('environment', cashfree.databaseEnvironment)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle(),

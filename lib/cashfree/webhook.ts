@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { addPlanPeriod, getTrustedCashfreePlanById } from './plans.ts';
+import type { CashfreeRuntimeConfig } from './config.ts';
 
 const webhookSchema = z.object({
   type: z.string().min(1),
@@ -97,6 +98,7 @@ export function decideVerifiedWebhookUpdate({
   event,
   attempt,
   providerSubscription,
+  config,
 }: {
   event: ReturnType<typeof parseCashfreeWebhook>;
   attempt: Attempt;
@@ -111,8 +113,9 @@ export function decideVerifiedWebhookUpdate({
       plan_intervals?: number | null;
     };
   };
+  config?: Pick<CashfreeRuntimeConfig, 'monthlyPlanId' | 'yearlyPlanId'>;
 }): VerifiedWebhookDecision {
-  const plan = getTrustedCashfreePlanById(attempt.provider_plan_id);
+  const plan = getTrustedCashfreePlanById(attempt.provider_plan_id, config);
   if (
     !plan ||
     providerSubscription.subscription_id !== attempt.provider_subscription_id ||

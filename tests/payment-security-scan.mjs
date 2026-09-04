@@ -79,10 +79,14 @@ const publicPrivilege = Object.keys(env).some((key) =>
 );
 const sandboxConfig =
   env.CASHFREE_ENV === 'sandbox' && env.CASHFREE_API_VERSION === '2025-01-01';
-const source = readFileSync('lib/cashfree/server.ts', 'utf8');
-const sandboxSource =
-  source.includes('https://sandbox.cashfree.com/pg') &&
-  !source.includes('https://api.cashfree.com');
+const configSource = readFileSync('lib/cashfree/config.ts', 'utf8');
+const environmentSource =
+  configSource.includes("sandbox: {") &&
+  configSource.includes("production: {") &&
+  configSource.includes('https://sandbox.cashfree.com/pg') &&
+  configSource.includes('https://api.cashfree.com/pg') &&
+  configSource.includes("environment !== 'sandbox'") &&
+  configSource.includes("environment !== 'production'");
 const serverGuards = ['lib/cashfree/server.ts', 'lib/supabase/admin.ts'].every(
   (file) => readFileSync(file, 'utf8').includes("import 'server-only'"),
 );
@@ -97,7 +101,7 @@ console.log(
       localEnvironmentIgnored: localIgnored,
       publicPrivilegedVariable: publicPrivilege,
       sandboxConfiguration: sandboxConfig,
-      sandboxSource,
+      environmentSource,
       serverOnlyGuards: serverGuards,
       findings,
     },
@@ -110,7 +114,7 @@ if (
   !localIgnored ||
   publicPrivilege ||
   !sandboxConfig ||
-  !sandboxSource ||
+  !environmentSource ||
   !serverGuards ||
   !clientFiles.length
 )

@@ -74,10 +74,14 @@ const user = randomUUID();
 const otherUser = randomUUID();
 const otherAttempt = randomUUID();
 const attempt = randomUUID();
+const productionAttempt = randomUUID();
 const prefix = `atomic_fixture_${randomUUID().replaceAll('-', '')}`;
 const sub = `${prefix}_sub`;
 const otherSub = `${prefix}_other_sub`;
+const productionSub = `${prefix}_production_sub`;
 const event = (name) => `${prefix}_${name}`;
+const eventKey = (name, environment = 'SANDBOX') =>
+  environment === 'PRODUCTION' ? `PRODUCTION:${event(name)}` : event(name);
 const q = (value) => "'" + value.replaceAll("'", "''") + "'";
 const results = [];
 const sessions = new Set();
@@ -190,9 +194,11 @@ async function claim(
   name,
   time = '2026-09-04T00:20:00Z',
   type = 'SUBSCRIPTION_PAYMENT_SUCCESS',
+  targetSub = sub,
+  environment = 'SANDBOX',
 ) {
   return await sql(`select current_claim_token from public.claim_cashfree_webhook_event(
-    ${q(event(name))},${q(type)},${q(sub)},${q(event(name) + '_hash')},${q(time)},120);`);
+    ${q(eventKey(name, environment))},${q(type)},${q(targetSub)},${q(event(name) + '_hash')},${q(time)},120);`);
 }
 function apply(
   name,
@@ -204,12 +210,16 @@ function apply(
     providerStatus,
     rank = 40,
     kind = 'ENTITLEMENT',
+    targetAttempt = attempt,
+    targetSub = sub,
+    environment = 'SANDBOX',
+    providerPaymentId = event(payment),
   } = {},
 ) {
   const active = status === 'ACTIVE';
   const ignore = kind === 'IGNORE';
   return `select outcome from public.apply_cashfree_webhook_event(
-    ${q(event(name))},${q(token)},${q(attempt)},${q(sub)},${!ignore ? q(event(payment)) : 'null'},
+    ${q(eventKey(name, environment))},${q(token)},${q(targetAttempt)},${q(targetSub)},${!ignore ? q(providerPaymentId) : 'null'},
     ${q(time)},${rank},${q(kind)},${q(status)},${q(providerStatus ?? (ignore ? 'INITIALIZED' : status))},
     ${ignore ? 'null' : "'MONTHLY'"},${ignore ? 'null' : q(status)},${active ? q(end) : 'null'},
     ${q(ignore ? 'AUTH' : 'CHARGE')},${q(active ? 'SUCCESS' : 'FAILED')},49,'INR',${active ? q(start) : 'null'});`;
@@ -221,9 +231,9 @@ async function state() {
 async function reset() {
   await sql(`begin;
     delete from public.payment_webhook_applications where advisor_id in (${q(user)},${q(otherUser)});
-    delete from public.payment_webhook_events where provider_subscription_id in (${q(sub)},${q(otherSub)});
+    delete from public.payment_webhook_events where provider_subscription_id in (${q(sub)},${q(otherSub)},${q(productionSub)});
     delete from public.subscriptions where advisor_id in (${q(user)},${q(otherUser)});
-    update public.payment_subscription_attempts set status='AUTH_PENDING',provider_status='INITIALIZED',last_event_at=null where id in (${q(attempt)},${q(otherAttempt)}); commit;`);
+    update public.payment_subscription_attempts set status='AUTH_PENDING',provider_status='INITIALIZED',last_event_at=null where id in (${q(attempt)},${q(otherAttempt)},${q(productionAttempt)}); commit;`);
 }
 async function test(name, fn) {
   const selectedTests = process.env.ATOMIC_TEST_FILTER
@@ -272,6 +282,9 @@ try {
     insert into public.payment_subscription_attempts(id,advisor_id,provider,environment,logical_plan,provider_plan_id,
       provider_subscription_id,status,provider_status,expected_amount,currency,interval_type,intervals)
     values (${q(otherAttempt)},${q(otherUser)},'CASHFREE','SANDBOX','MONTHLY','aptiwise_monthly_49',${q(otherSub)},'AUTH_PENDING','INITIALIZED',49,'INR','MONTH',1);
+    insert into public.payment_subscription_attempts(id,advisor_id,provider,environment,logical_plan,provider_plan_id,
+      provider_subscription_id,status,provider_status,expected_amount,currency,interval_type,intervals)
+    values (${q(productionAttempt)},${q(otherUser)},'CASHFREE','PRODUCTION','MONTHLY','aptiwise_monthly_49',${q(productionSub)},'AUTH_PENDING','INITIALIZED',49,'INR','MONTH',1);
     commit;`);
   fixtureCreated = true;
   await test('valid charge commits entitlement + checkout + event completion', async () => {
@@ -287,6 +300,44 @@ try {
         `select processing_status from public.payment_webhook_events where event_key=${q(event('first'))};`,
       ),
       'PROCESSED',
+    );
+  });
+  await test('sandbox and production charges remain environment isolated', async () => {
+    const sharedPayment = event('shared_payment_identity');
+    assert.equal(await sql(apply('sandbox_env', await claim('sandbox_env'), { providerPaymentId: sharedPayment })), 'APPLIED');
+    const productionToken = await claim(
+      'production_env',
+      '2026-09-04T00:20:00Z',
+      'SUBSCRIPTION_PAYMENT_SUCCESS',
+      productionSub,
+      'PRODUCTION',
+    );
+    assert.equal(
+      await sql(apply('production_env', productionToken, {
+        targetAttempt: productionAttempt,
+        targetSub: productionSub,
+        environment: 'PRODUCTION',
+        providerPaymentId: sharedPayment,
+      })),
+      'APPLIED',
+    );
+    assert.equal(
+      await sql(`select string_agg(environment,',' order by environment) from public.payment_webhook_applications where provider_payment_id=${q(sharedPayment)};`),
+      'PRODUCTION,SANDBOX',
+    );
+    const mismatchToken = await claim(
+      'production_mismatch',
+      '2026-09-04T00:20:00Z',
+      'SUBSCRIPTION_PAYMENT_SUCCESS',
+      productionSub,
+      'PRODUCTION',
+    );
+    await assert.rejects(
+      sql(apply('production_mismatch', mismatchToken, {
+        targetAttempt: attempt,
+        targetSub: productionSub,
+        environment: 'PRODUCTION',
+      })),
     );
   });
   await test('stale worker rejected after reclaim, without state changes', async () => {
@@ -588,7 +639,7 @@ try {
         +(select count(*) from public.subscriptions where advisor_id in (${q(user)},${q(otherUser)}))
         +(select count(*) from public.payment_subscription_attempts where advisor_id in (${q(user)},${q(otherUser)}))
         +(select count(*) from public.payment_webhook_applications where advisor_id in (${q(user)},${q(otherUser)}))
-        +(select count(*) from public.payment_webhook_events where provider_subscription_id in (${q(sub)},${q(otherSub)}));`),
+        +(select count(*) from public.payment_webhook_events where provider_subscription_id in (${q(sub)},${q(otherSub)},${q(productionSub)}));`),
         '0',
       );
       results.push({ test: 'synthetic fixture cleanup', result: 'PASS' });

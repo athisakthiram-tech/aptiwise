@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  getCashfreePlanConfiguration,
+  type CashfreeRuntimeConfig,
+} from './config.ts';
 import { getTrustedCashfreePlan } from './plans.ts';
 
 const requestSchema = z.object({
@@ -18,10 +22,14 @@ export function validateSubscriptionCheckoutRequest(
     user_metadata?: Record<string, unknown>;
   } | null,
   input: unknown,
+  config: Pick<CashfreeRuntimeConfig, 'monthlyPlanId' | 'yearlyPlanId'> =
+    getCashfreePlanConfiguration(),
 ) {
   if (!user?.email) return { ok: false as const, status: 401 as const };
   const parsed = requestSchema.safeParse(input);
-  const plan = parsed.success ? getTrustedCashfreePlan(parsed.data.plan) : null;
+  const plan = parsed.success
+    ? getTrustedCashfreePlan(parsed.data.plan, config)
+    : null;
   if (!parsed.success || !plan) return { ok: false as const, status: 400 as const };
   return { ok: true as const, user, plan, phone: parsed.data.phone };
 }
