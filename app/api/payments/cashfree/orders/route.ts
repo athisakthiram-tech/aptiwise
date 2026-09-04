@@ -41,7 +41,10 @@ export async function POST(request: Request) {
       order_id: orderId, order_amount: plan.amount, order_currency: plan.currency,
       customer_details: { customer_id: advisor.id, customer_name: fullName,
         customer_email: advisor.email, customer_phone: checkout.phone.replace(/^\+91/, '') },
-      order_meta: { return_url: 'https://aptiwise.org/payment/return?order_id={order_id}' },
+      order_meta: {
+        return_url: 'https://aptiwise.org/payment/return?order_id={order_id}',
+        notify_url: 'https://aptiwise.org/api/webhooks/cashfree/payments',
+      },
       order_note: `${plan.entitlementPlan} AptiWise access`,
     });
     if (order.order_id !== orderId || order.order_amount !== plan.amount ||
