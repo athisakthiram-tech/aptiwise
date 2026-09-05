@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireAdvisor } from '@/lib/auth';
 import { getLeadEntitlement } from '@/lib/entitlements';
+import { dateTimeFormatter } from '@/lib/formatters';
 import { leadStages } from '@/lib/supabase/types';
 export type LeadActionState = { error?: string; code?: 'LEAD_QUOTA_REACHED' };
 const leadSchema = z.object({
@@ -151,7 +152,7 @@ export async function updateLead(
       advisor_id: user.id,
       activity_type: 'FOLLOW_UP_SCHEDULED',
       note: nextFollowUp
-        ? `Follow-up scheduled for ${new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(parsed.data.nextFollowUp!)}`
+        ? `Follow-up scheduled for ${dateTimeFormatter.format(parsed.data.nextFollowUp!)}`
         : 'Follow-up removed',
     });
   if (existing.notes !== parsed.data.notes && parsed.data.notes)
