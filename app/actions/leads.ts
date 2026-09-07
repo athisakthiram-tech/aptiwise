@@ -6,8 +6,13 @@ import { requireAdvisor } from '@/lib/auth';
 import { getLeadEntitlement } from '@/lib/entitlements';
 import { dateTimeFormatter } from '@/lib/formatters';
 import { leadStages } from '@/lib/supabase/types';
+import {
+  optionalLeadSchema,
+  optionalLeadFormValues,
+  optionalLeadValues,
+} from '@/lib/lead-details';
 export type LeadActionState = { error?: string; code?: 'LEAD_QUOTA_REACHED' };
-const leadSchema = z.object({
+const leadSchema = optionalLeadSchema.extend({
   name: z.string().trim().min(2).max(120),
   phone: z
     .string()
@@ -31,6 +36,7 @@ export async function createLead(
   formData: FormData,
 ): Promise<LeadActionState> {
   const parsed = leadSchema.safeParse({
+    ...optionalLeadFormValues(formData),
     name: formData.get('name'),
     phone: formData.get('phone'),
     stage: formData.get('stage'),
@@ -39,7 +45,8 @@ export async function createLead(
   });
   if (!parsed.success)
     return {
-      error: 'Review the name, phone, stage, follow-up date, and notes.',
+      error:
+        'Review the lead details, dates, and numeric values. Family size must be a positive whole number; income must be a nonnegative INR amount with at most two decimal places.',
     };
   const { supabase, user } = await requireAdvisor();
   const entitlement = await getLeadEntitlement(supabase, user.id);
@@ -57,6 +64,7 @@ export async function createLead(
       stage: parsed.data.stage,
       next_follow_up: parsed.data.nextFollowUp?.toISOString() ?? null,
       notes: parsed.data.notes,
+      ...optionalLeadValues(parsed.data),
     })
     .select('id')
     .single();
@@ -102,6 +110,7 @@ export async function updateLead(
   formData: FormData,
 ): Promise<LeadActionState & { success?: string }> {
   const parsed = updateLeadSchema.safeParse({
+    ...optionalLeadFormValues(formData),
     id: formData.get('id'),
     name: formData.get('name'),
     phone: formData.get('phone'),
@@ -129,6 +138,7 @@ export async function updateLead(
       stage: parsed.data.stage,
       next_follow_up: nextFollowUp,
       notes: parsed.data.notes,
+      ...optionalLeadValues(parsed.data),
     })
     .eq('id', parsed.data.id)
     .eq('advisor_id', user.id);

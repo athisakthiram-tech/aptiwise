@@ -10,6 +10,7 @@ import {
 import { createLead, type LeadActionState } from '@/app/actions/leads';
 import { SubscriptionModal } from '@/components/subscription-modal';
 import { leadStages, stageLabels } from '@/lib/supabase/types';
+import { LeadOptionalFields } from '@/components/lead-optional-fields';
 export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
   const [state, action, pending] = useActionState<LeadActionState, FormData>(
     createLead,
@@ -89,6 +90,7 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
                 />
               </Field>
             </div>
+            <LeadOptionalFields />
           </div>
         </div>
         {state.error && (

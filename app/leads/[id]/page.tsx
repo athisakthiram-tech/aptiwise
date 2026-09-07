@@ -11,6 +11,7 @@ import { notFound } from 'next/navigation';
 import { deleteLead, setLeadStage } from '@/app/actions/leads';
 import { AppShell } from '@/components/app-shell';
 import { LeadEditor } from '@/components/lead-editor';
+import { LeadOptionalDetails } from '@/components/lead-optional-details';
 import { StageBadge } from '@/components/stage-badge';
 import { requireAdvisor } from '@/lib/auth';
 import { dateTimeFormatter } from '@/lib/formatters';
@@ -34,7 +35,7 @@ export default async function LeadDetailsPage({
     supabase
       .from('leads')
       .select(
-        'id,advisor_id,name,phone,stage,next_follow_up,notes,created_at,updated_at',
+        'id,advisor_id,name,phone,stage,next_follow_up,notes,created_at,updated_at,date_of_birth,address,family_size,annual_income,previous_lic_policies,other_policies',
       )
       .eq('id', id)
       .eq('advisor_id', user.id)
@@ -116,6 +117,13 @@ export default async function LeadDetailsPage({
         </div>
       </div>
       <LeadEditor lead={lead} />
+      <section
+        className="surface mt-5 p-5 sm:p-7"
+        aria-label="Additional lead details"
+      >
+        <h2 className="font-semibold">Additional details</h2>
+        <LeadOptionalDetails lead={lead} />
+      </section>
       <div className="mt-5 surface p-5 sm:p-7">
         <h2 className="font-semibold">Activity history</h2>
         {activities.length ? (
