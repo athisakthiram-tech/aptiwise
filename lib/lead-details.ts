@@ -37,6 +37,7 @@ export const optionalLeadSchema = z.object({
       .nullable(),
   ),
   address: optionalText,
+  occupation: optionalText,
   family_size: z.preprocess(
     emptyToNull,
     z
@@ -44,7 +45,7 @@ export const optionalLeadSchema = z.object({
       .pipe(z.number().int().positive().max(2147483647))
       .nullable(),
   ),
-  annual_income: z.preprocess(
+  monthly_income: z.preprocess(
     emptyToNull,
     z
       .union([
@@ -81,8 +82,9 @@ export function optionalLeadValues(value: z.infer<typeof optionalLeadSchema>) {
   return {
     date_of_birth: value.date_of_birth,
     address: value.address,
+    occupation: value.occupation,
     family_size: value.family_size,
-    annual_income: value.annual_income,
+    monthly_income: value.monthly_income,
     previous_lic_policies: value.previous_lic_policies,
     other_policies: value.other_policies,
   };

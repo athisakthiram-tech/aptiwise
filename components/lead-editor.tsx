@@ -59,6 +59,7 @@ export function LeadEditor({ lead }: { lead: Lead }) {
             defaultValue={lead.phone}
           />
         </Field>
+        <LeadOptionalFields lead={lead} />
         <Field label="Stage">
           <NativeSelect
             className="w-full"
@@ -114,9 +115,7 @@ export function LeadEditor({ lead }: { lead: Lead }) {
           </Field>
         </div>
       </div>
-      <div className="mt-5 grid gap-5 sm:grid-cols-2">
-        <LeadOptionalFields lead={lead} />
-      </div>
+    
       {state.error && (
         <p
           className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700"

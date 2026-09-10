@@ -17,8 +17,9 @@ export type Lead = {
   notes: string;
   date_of_birth: string | null;
   address: string | null;
+  occupation: string | null;
   family_size: number | null;
-  annual_income: number | null;
+  monthly_income: number | null;
   previous_lic_policies: string | null;
   other_policies: string | null;
   created_at: string;

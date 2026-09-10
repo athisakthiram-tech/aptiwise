@@ -35,8 +35,8 @@ export default async function LeadDetailsPage({
     supabase
       .from('leads')
       .select(
-        'id,advisor_id,name,phone,stage,next_follow_up,notes,created_at,updated_at,date_of_birth,address,family_size,annual_income,previous_lic_policies,other_policies',
-      )
+  'id,advisor_id,name,phone,stage,next_follow_up,notes,created_at,updated_at,date_of_birth,address,occupation,family_size,monthly_income,previous_lic_policies,other_policies',
+)
       .eq('id', id)
       .eq('advisor_id', user.id)
       .maybeSingle(),

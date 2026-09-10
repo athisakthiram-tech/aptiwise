@@ -61,6 +61,7 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
                 className="native-input"
               />
             </Field>
+             <LeadOptionalFields />
             <Field label="Lead stage" required>
               <NativeSelect className="w-full" name="stage" required>
                 {leadStages.map((stage) => (
@@ -90,7 +91,7 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
                 />
               </Field>
             </div>
-            <LeadOptionalFields />
+           
           </div>
         </div>
         {state.error && (
