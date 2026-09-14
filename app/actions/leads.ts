@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { requireAdvisor } from '@/lib/auth';
 import { getLeadEntitlement } from '@/lib/entitlements';
-import { dateTimeFormatter } from '@/lib/formatters';
+import { dateTimeFormatter, parseFollowUpInput } from '@/lib/formatters';
 import { leadStages } from '@/lib/supabase/types';
 import {
   optionalLeadSchema,
@@ -24,7 +24,7 @@ const leadSchema = optionalLeadSchema.extend({
   nextFollowUp: z
     .string()
     .optional()
-    .transform((value) => (value ? new Date(value) : null))
+    .transform((value) => (value ? parseFollowUpInput(value) : null))
     .refine(
       (value) => value === null || !Number.isNaN(value.getTime()),
       'Invalid follow-up date',

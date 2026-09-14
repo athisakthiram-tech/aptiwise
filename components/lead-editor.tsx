@@ -9,25 +9,18 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { leadStages, stageLabels, type Lead } from '@/lib/supabase/types';
 import { LeadOptionalFields } from '@/components/lead-optional-fields';
+import { followUpInputValue, quickFollowUpInput } from '@/lib/formatters';
 
-function localDateTime(value: Date) {
-  const offset = value.getTimezoneOffset();
-  return new Date(value.getTime() - offset * 60000).toISOString().slice(0, 16);
-}
 export function LeadEditor({ lead }: { lead: Lead }) {
   const [followUp, setFollowUp] = useState(
-    lead.next_follow_up ? localDateTime(new Date(lead.next_follow_up)) : '',
+    lead.next_follow_up ? followUpInputValue(new Date(lead.next_follow_up)) : '',
   );
   const [state, action, pending] = useActionState<
     LeadActionState & { success?: string },
     FormData
   >(updateLead, {});
   const choose = (months: number, days = 0) => {
-    const date = new Date();
-    if (months) date.setMonth(date.getMonth() + months);
-    if (days) date.setDate(date.getDate() + days);
-    date.setHours(10, 0, 0, 0);
-    setFollowUp(localDateTime(date));
+    setFollowUp(quickFollowUpInput(new Date(), months, days));
   };
   return (
     <form action={action} className="surface p-5 sm:p-7">
@@ -73,7 +66,7 @@ export function LeadEditor({ lead }: { lead: Lead }) {
             ))}
           </NativeSelect>
         </Field>
-        <Field label="Next follow-up">
+        <Field label="Next follow-up (IST)">
           <div className="relative">
             <CalendarDays className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400" />
             <input

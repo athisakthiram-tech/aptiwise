@@ -71,7 +71,7 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
                 ))}
               </NativeSelect>
             </Field>
-            <Field label="Next follow-up">
+            <Field label="Next follow-up (IST)">
               <div className="relative">
                 <CalendarDays className="pointer-events-none absolute left-3 top-1/2 z-10 size-4 -translate-y-1/2 text-slate-400" />
                 <input
