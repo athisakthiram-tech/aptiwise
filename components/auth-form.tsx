@@ -151,15 +151,10 @@ export function AuthForm({
           aria-live="polite"
           className="mt-5 space-y-4 rounded-xl border border-teal-100 bg-teal-50 p-4"
         >
-          <div>
-            <p className="font-semibold text-slate-900">
-              Check your email for the verification link.
-            </p>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              An account may already exist with this email. Try signing in or
-              use Forgot Password.
-            </p>
-          </div>
+          <p className="text-sm leading-6 text-slate-700">
+            Check your email for a verification link. If you already have an
+            account, sign in or reset your password.
+          </p>
           <div className="grid gap-2 sm:grid-cols-2">
             <Link
               className="secondary-button flex w-full"
