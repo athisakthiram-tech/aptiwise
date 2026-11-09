@@ -1,0 +1,156 @@
+/* AptiWise Story Maker page logic */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var story = new PolicyStory($('cv'));
+  var inr = PolicyStory.inr;
+  var lang = 'en';
+  var media = { photo: null, benPhoto: null, quote: null };
+  var yearsTouched = false;
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+
+  /* ---------- advisor details remembered on this device ---------- */
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  ['adv', 'phone'].forEach(function (k) { var v = store('aw-story-' + k); if (v) $(k).value = v; $(k).addEventListener('input', function () { store('aw-story-' + k, $(k).value); }); });
+
+  /* ---------- prefill from the CRM link: maker.html?name=...&adv=... ---------- */
+  try {
+    var qs = new URLSearchParams(location.search);
+    if (qs.get('name')) $('cust').value = qs.get('name').slice(0, 60);
+    if (qs.get('adv') && !$('adv').value) { $('adv').value = qs.get('adv').slice(0, 60); store('aw-story-adv', $('adv').value); }
+  } catch (e) { /* ignore bad query strings */ }
+
+  function goal() { var r = document.querySelector('input[name=goal]:checked'); return r ? r.value : 'edu'; }
+
+  function data() {
+    return {
+      cust: $('cust').value, ben: $('ben').value, goal: goal(), sa: $('sa').value, monthly: $('monthly').value,
+      years: $('years').value, tea: $('tea').value, plan: $('plan').value, closing: $('closing').value,
+      adv: $('adv').value, phone: $('phone').value, lang: lang,
+      photo: media.photo, benPhoto: media.benPhoto, quote: media.quote
+    };
+  }
+
+  function updateDaily() {
+    var m = +$('monthly').value || 0, tea = Math.max(1, +$('tea').value || 15), pd = m * 12 / 365, n = Math.max(1, Math.round(pd / tea));
+    $('perday').textContent = inr(pd);
+    $('perday-note').textContent = pd <= tea ? 'a day, less than one cup of tea' : n === 1 ? 'a day, about one cup of tea' : 'a day, about ' + n + ' cups of tea';
+  }
+
+  function updateGoalFields() {
+    var g = goal(), child = g === 'edu' || g === 'marriage';
+    $('ben-wrap').hidden = !child; $('benphoto-wrap').hidden = !(child || g === 'family');
+    $('benphoto-wrap').firstChild.textContent = 'Child photo';
+    if (!yearsTouched) $('years').value = PolicyStory.GOAL_YEARS[g];
+  }
+
+  function refresh() { updateDaily(); story.set(data()); }
+
+  $('form').addEventListener('input', function (e) { if (e.target.id === 'years') yearsTouched = true; refresh(); });
+  $('form').addEventListener('change', function (e) { if (e.target.name === 'goal') { updateGoalFields(); story.seek(5 * 1.6); } refresh(); });
+  $('form').addEventListener('submit', function (e) { e.preventDefault(); });
+
+  function setLang(l) { lang = l; $('lang-en').setAttribute('aria-pressed', l === 'en'); $('lang-ta').setAttribute('aria-pressed', l === 'ta'); refresh(); }
+  $('lang-en').onclick = function () { setLang('en'); };
+  $('lang-ta').onclick = function () { setLang('ta'); };
+
+  /* ---------- playback ---------- */
+  story.onTick = function (p) { $('prog').style.width = (p * 100) + '%'; };
+  story.onEnd = function () { $('play').textContent = 'Play again'; if (recorder && recorder.state === 'recording') recorder.stop(); };
+  $('play').onclick = function () {
+    if (story.playing) { story.pause(); $('play').textContent = 'Play story'; }
+    else { story.play(); $('play').textContent = 'Pause'; }
+  };
+  $('restart').onclick = function () { story.restart(); $('play').textContent = 'Pause'; };
+
+  /* ---------- uploads ---------- */
+  function readImage(file) {
+    return new Promise(function (res, rej) {
+      var r = new FileReader();
+      r.onload = function () { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = r.result; };
+      r.onerror = rej; r.readAsDataURL(file);
+    });
+  }
+  function bindImage(id, key) {
+    $(id).addEventListener('change', function () {
+      var f = $(id).files[0];
+      if (!f) { media[key] = null; refresh(); return; }
+      readImage(f).then(function (im) { media[key] = im; refresh(); }).catch(function () { setStatus('That photo could not be opened. Try a JPG or PNG.', true); });
+    });
+  }
+  bindImage('photo', 'photo'); bindImage('benPhoto', 'benPhoto');
+
+  function loadScript(src) {
+    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  function pdfFirstPage(file) {
+    var ready = window.pdfjsLib ? Promise.resolve() : loadScript(PDFJS + 'pdf.min.js');
+    return ready.then(function () {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js';
+      return file.arrayBuffer();
+    }).then(function (buf) { return window.pdfjsLib.getDocument({ data: buf }).promise; })
+      .then(function (pdf) { return pdf.getPage(1); })
+      .then(function (page) {
+        var vp = page.getViewport({ scale: 2 }), c = document.createElement('canvas');
+        c.width = vp.width; c.height = vp.height;
+        return page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { return c; });
+      });
+  }
+  $('quote').addEventListener('change', function () {
+    var f = $('quote').files[0], msg = $('quote-msg');
+    if (!f) { media.quote = null; msg.textContent = 'Shown in the last scene. For a PDF, the first page is used.'; refresh(); return; }
+    msg.textContent = 'Reading ' + f.name + '...';
+    var job = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? pdfFirstPage(f) : readImage(f);
+    job.then(function (img) {
+      media.quote = img; msg.textContent = 'Added ' + f.name + '. It appears in scene 7.'; refresh(); story.seek(6 * 5 + 2);
+    }).catch(function () { media.quote = null; msg.textContent = 'Could not read that file. Upload a clear photo or a PDF of the quotation.'; refresh(); });
+  });
+
+  /* ---------- video ---------- */
+  var recorder = null, videoBlob = null, videoUrl = null, videoName = '';
+  function setStatus(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
+  var canRecord = !!(window.MediaRecorder && $('cv').captureStream);
+  if (!canRecord) { $('rec').disabled = true; setStatus('This browser cannot make videos. Use Chrome, or play the story and use your phone screen recorder.'); }
+
+  function lock(on) { $('rec').disabled = on; $('play').disabled = on; $('restart').disabled = on; $('form').querySelectorAll('input,button').forEach(function (el) { el.disabled = on; }); }
+
+  $('rec').onclick = function () {
+    var types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    var mime = types.filter(function (m) { return MediaRecorder.isTypeSupported(m); })[0] || '';
+    var ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+    var chunks = [], stream = $('cv').captureStream(30);
+    try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5000000 } : {}); }
+    catch (e) { setStatus('Video recording could not start in this browser.', true); return; }
+    recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+    recorder.onstop = function () {
+      lock(false);
+      videoBlob = new Blob(chunks, { type: mime || 'video/webm' });
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+      videoUrl = URL.createObjectURL(videoBlob);
+      var d = PolicyStory.normalize(data());
+      videoName = (d.cust + ' policy story').replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '-') + '.' + ext;
+      $('dl').href = videoUrl; $('dl').setAttribute('download', videoName);
+      $('out').hidden = false;
+      var canShare = navigator.canShare && navigator.canShare({ files: [new File([videoBlob], videoName, { type: videoBlob.type })] });
+      $('share').hidden = !canShare;
+      setStatus('Video ready (' + (videoBlob.size / 1048576).toFixed(1) + ' MB).');
+    };
+    lock(true); $('out').hidden = true;
+    setStatus('Recording the story, about ' + PolicyStory.TOTAL + ' seconds. Keep this screen open.');
+    story.restart(); $('play').textContent = 'Pause';
+    recorder.start(500);
+  };
+
+  $('share').onclick = function () {
+    if (!videoBlob) return;
+    var file = new File([videoBlob], videoName, { type: videoBlob.type });
+    var d = PolicyStory.normalize(data());
+    navigator.share({ files: [file], title: d.cust + ' policy story' })
+      .catch(function (e) { if (e && e.name !== 'AbortError') setStatus('Sharing failed. Use Download video and send it from your gallery.', true); });
+  };
+
+  /* ---------- start ---------- */
+  updateGoalFields(); refresh();
+  var fonts = document.fonts ? Promise.all([document.fonts.load("800 40px 'Baloo Thambi 2'"), document.fonts.load("500 30px 'Hind Madurai'"), document.fonts.load("800 40px 'Baloo Thambi 2'", 'தமிழ்')]).catch(function () {}) : Promise.resolve();
+  void fonts.then(refresh);
+})();

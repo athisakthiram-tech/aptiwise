@@ -10,7 +10,10 @@ import {
 import { createLead, type LeadActionState } from '@/app/actions/leads';
 import { SubscriptionModal } from '@/components/subscription-modal';
 import { leadStages, stageLabels } from '@/lib/supabase/types';
-import { LeadOptionalFields } from '@/components/lead-optional-fields';
+import {
+  LeadOptionalFields,
+  MoreDetails,
+} from '@/components/lead-optional-fields';
 export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
   const [state, action, pending] = useActionState<LeadActionState, FormData>(
     createLead,
@@ -29,7 +32,7 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
         <div className="mb-6">
           <Link
             href="/leads"
-            className="mb-4 inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-900"
+            className="mb-2 -ml-1 inline-flex min-h-11 items-center gap-1 px-1 text-sm font-medium text-slate-500 hover:text-slate-900"
           >
             <ChevronLeft className="size-4" /> Back to leads
           </Link>
@@ -47,6 +50,8 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
                 required
                 name="name"
                 autoComplete="name"
+                autoCapitalize="words"
+                enterKeyHint="next"
                 placeholder="e.g. Priya Nair"
                 className="native-input"
               />
@@ -56,12 +61,12 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
                 required
                 name="phone"
                 type="tel"
+                inputMode="tel"
                 autoComplete="tel"
                 placeholder="+91 98765 43210"
                 className="native-input"
               />
             </Field>
-             <LeadOptionalFields />
             <Field label="Lead stage" required>
               <NativeSelect className="w-full" name="stage" required>
                 {leadStages.map((stage) => (
@@ -91,7 +96,9 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
                 />
               </Field>
             </div>
-           
+            <MoreDetails>
+              <LeadOptionalFields />
+            </MoreDetails>
           </div>
         </div>
         {state.error && (

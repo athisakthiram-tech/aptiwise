@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Policy Story by AptiWise</title>
+<meta name="description" content="Turn any insurance policy into a 35-second animated story for your customer. Enter name, cover, monthly premium and goal. Share on WhatsApp in English or Tamil.">
+<meta property="og:title" content="Policy Story by AptiWise">
+<meta property="og:description" content="Explain a policy as a short animated story your customer understands in 35 seconds.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;700;800&family=Hind+Madurai:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="nav gutter">
+  <div class="container">
+    <a class="logo" href="/">Apti<span>Wise</span></a>
+    <nav class="nav-links" aria-label="Main">
+      <a class="btn" href="/dashboard">AptiWise CRM</a>
+      <a class="btn primary" href="maker">Make a story</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero gutter">
+    <div class="container">
+      <div>
+        <p class="eyebrow">For insurance advisors</p>
+        <h1>Explain a policy in <em>35 seconds</em>, as a story.</h1>
+        <p class="lead">Enter the customer's name, sum assured, monthly premium and goal. AptiWise turns it into a short animated story about their family, in English or Tamil, ready to send on WhatsApp.</p>
+        <div class="cta-row">
+          <a class="btn primary" href="maker">Make your first story</a>
+          <a class="btn" href="#how">See how it works</a>
+        </div>
+      </div>
+      <div class="phone">
+        <canvas id="demo" width="720" height="1280" aria-label="Sample story: Ravi Kumar saving for his daughter Priya's education"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <section class="section band gutter" id="how">
+    <div class="container">
+      <div class="section-head">
+        <h2>Three steps, one minute</h2>
+        <p>No design skills, no video editing. Fill the form while you sit with the customer.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>Enter four details</h3><p>Customer name, sum assured, monthly premium and their goal. Add their photo and your quotation if you like.</p></li>
+        <li><h3>Play the story</h3><p>Seven short scenes show the dream, the daily cost, the protection and the goal reached.</p></li>
+        <li><h3>Share it</h3><p>Save it as a video and send it on WhatsApp, so the family watches it together at home.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section gutter">
+    <div class="container">
+      <div class="section-head">
+        <h2>A story for every goal</h2>
+        <p>Each goal has its own scenes, so the customer sees their own life on screen.</p>
+      </div>
+      <div class="goals">
+        <div><h3>Child's education</h3><p>The child grows up and graduates.</p></div>
+        <div><h3>Child's marriage</h3><p>The wedding day arrives, fully planned.</p></div>
+        <div><h3>Retirement</h3><p>Hair turns grey, worries do not.</p></div>
+        <div><h3>Own home</h3><p>From a rented house to their own keys.</p></div>
+        <div><h3>Family protection</h3><p>The whole family stays safe under one cover.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section band gutter">
+    <div class="container tea">
+      <div>
+        <h2>The tea test</h2>
+        <p class="lead">Customers think in daily money. The story converts the monthly premium into a daily amount and compares it with a cup of tea, so the premium feels as small as it really is.</p>
+        <a class="btn dark" href="maker">Try it with your customer</a>
+      </div>
+      <div>
+        <p class="sum"><span>Monthly premium</span>₹2,500</p>
+        <p class="sum"><span>Per day</span>₹82, about 5 cups of tea</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="gutter">
+  <div class="container">
+    <p><strong>AptiWise</strong> · aptiwise.org</p>
+    <p>Stories are illustrations to help explain a policy. Actual benefits are as per the policy document. AptiWise is an independent tool for insurance advisors and is not affiliated with LIC or any insurer.</p>
+  </div>
+</footer>
+
+<script src="assets/js/story-engine.js"></script>
+<script>
+(function () {
+  var story = new PolicyStory(document.getElementById('demo'));
+  story.set({ cust: 'Ravi Kumar', ben: 'Priya', goal: 'edu', sa: 1000000, monthly: 2500, years: 15, adv: 'Your name here', phone: '98xxxxxxxx' });
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var fonts = document.fonts ? Promise.all([document.fonts.load("800 40px 'Baloo Thambi 2'"), document.fonts.load("500 30px 'Hind Madurai'")]).catch(function () {}) : Promise.resolve();
+  fonts.then(function () { if (!reduce) { story.loop = true; story.play(); } });
+})();
+</script>
+</body>
+</html>

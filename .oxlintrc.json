@@ -28,6 +28,7 @@
     "out/**",
     "build/**",
     "dist/**",
+    "public/story/**",
     "coverage/**",
     "next-env.d.ts"
   ],

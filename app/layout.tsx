@@ -1,6 +1,7 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import { ServiceWorkerRegister } from '@/components/pwa';
 import { siteDescription, siteName, siteUrl } from '@/lib/site';
 
 const geistSans = Geist({
@@ -17,7 +18,24 @@ export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: { default: 'Insurance Follow-Up App for Advisors | AptiWise', template: `%s | ${siteName}` },
   description: siteDescription,
-  icons: { icon: '/favicon.svg', shortcut: '/favicon.svg' },
+  manifest: '/manifest.webmanifest',
+  applicationName: siteName,
+  appleWebApp: { capable: true, title: siteName, statusBarStyle: 'default' },
+  formatDetection: { telephone: false },
+  icons: {
+    icon: [
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/favicon.svg', type: 'image/svg+xml' },
+    ],
+    apple: '/icons/apple-touch-icon.png',
+  },
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: '#0f766e',
 };
 
 export default function RootLayout({
@@ -31,6 +49,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         {children}
+        <ServiceWorkerRegister />
       </body>
     </html>
   );
