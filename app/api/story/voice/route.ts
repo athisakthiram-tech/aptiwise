@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const apiKey = process.env.GOOGLE_TTS_API_KEY?.trim();
+  const apiKey = process.env.SARVAM_API_KEY?.trim();
   if (!apiKey) {
     return NextResponse.json(
       { error: 'Voice-over is not set up yet.', code: 'not_configured' },

@@ -45,13 +45,12 @@ test('enforces length limits so one request cannot use up the free tier', () => 
   assert.throws(() => parseStoryVoiceRequest({ lines: heavy, lang: 'en', gender: 'male' }), StoryVoiceInputError);
 });
 
-test('calls Google once per line with the right voice and keeps order', async () => {
-  const calls: { url: string; body: Record<string, unknown> }[] = [];
+test('calls Sarvam once per line with the right voice and keeps order', async () => {
+  const calls: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = [];
   const fakeFetch = async (url: string, init: RequestInit) => {
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
-    calls.push({ url, body });
-    const text = (body.input as { text: string }).text;
-    return new Response(JSON.stringify({ audioContent: `mp3:${text}` }), { status: 200 });
+    calls.push({ url, headers: init.headers as Record<string, string>, body });
+    return new Response(JSON.stringify({ request_id: 'r1', audios: [`mp3:${body.text as string}`] }), { status: 200 });
   };
   const clips = await synthesizeStoryVoice(
     { lines: ['One.', 'Two.'], lang: 'ta', gender: 'male' },
@@ -60,11 +59,27 @@ test('calls Google once per line with the right voice and keeps order', async ()
   );
   assert.deepEqual(clips, ['mp3:One.', 'mp3:Two.']);
   assert.equal(calls.length, 2);
-  assert.match(calls[0].url, /^https:\/\/texttospeech\.googleapis\.com\/v1\/text:synthesize\?key=test-key$/);
-  assert.deepEqual(calls[0].body.voice, { languageCode: 'ta-IN', name: 'ta-IN-Wavenet-B' });
+  assert.equal(calls[0].url, 'https://api.sarvam.ai/text-to-speech');
+  assert.equal(calls[0].headers['api-subscription-key'], 'test-key');
+  assert.equal(calls[0].body.language_code, 'ta-IN');
+  assert.equal(calls[0].body.model, 'bulbul:v4-flash');
+  assert.equal(calls[0].body.speaker, 'gokul_ta_narration');
+  assert.equal(calls[0].body.output_audio_codec, 'mp3');
 });
 
-test('surfaces a Google error instead of returning silent clips', async () => {
+test('female Tamil and English voices use Bulbul v3 speakers', async () => {
+  const seen: Record<string, unknown>[] = [];
+  const fakeFetch = async (_url: string, init: RequestInit) => {
+    seen.push(JSON.parse(init.body as string) as Record<string, unknown>);
+    return new Response(JSON.stringify({ audios: ['x'] }), { status: 200 });
+  };
+  await synthesizeStoryVoice({ lines: ['A.'], lang: 'ta', gender: 'female' }, 'k', fakeFetch);
+  await synthesizeStoryVoice({ lines: ['A.'], lang: 'en', gender: 'male' }, 'k', fakeFetch);
+  assert.deepEqual([seen[0].model, seen[0].speaker], ['bulbul:v3', 'kavitha']);
+  assert.deepEqual([seen[1].model, seen[1].speaker, seen[1].language_code], ['bulbul:v3', 'aditya', 'en-IN']);
+});
+
+test('surfaces a provider error instead of returning silent clips', async () => {
   const failing = async () => new Response('quota', { status: 429 });
   await assert.rejects(
     synthesizeStoryVoice({ lines: ['Hi.'], lang: 'en', gender: 'female' }, 'k', failing),
