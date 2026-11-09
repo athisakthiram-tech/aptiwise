@@ -149,7 +149,7 @@
   });
 
   /* ---------- video ---------- */
-  var recorder = null, videoBlob = null, videoUrl = null, videoName = '';
+  var recorder = null, videoBlob = null, videoFile = null, videoUrl = null, videoName = '';
   function setStatus(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
   var canRecord = !!(window.MediaRecorder && $('cv').captureStream);
   if (!canRecord) { $('rec').disabled = true; setStatus('This browser cannot make videos. Use Chrome, or play the story and use your phone screen recorder.'); }
@@ -172,16 +172,22 @@
     recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     recorder.onstop = function () {
       lock(false);
-      videoBlob = new Blob(chunks, { type: mime || 'video/webm' });
+      // Plain type without codec details: Android's share target rejects 'video/mp4;codecs=...'
+      var plainType = (mime || 'video/webm').split(';')[0];
+      videoBlob = new Blob(chunks, { type: plainType });
       if (videoUrl) URL.revokeObjectURL(videoUrl);
       videoUrl = URL.createObjectURL(videoBlob);
       var d = PolicyStory.normalize(data());
-      videoName = (d.cust + ' policy story').replace(/[^\p{L}\p{N} ]/gu, '').trim().replace(/\s+/g, '-') + '.' + ext;
+      // ASCII-only file name: some apps drop files with non-Latin names
+      var base = d.cust.normalize('NFKD').replace(/[^A-Za-z0-9 ]/g, '').trim().replace(/\s+/g, '-');
+      videoName = (base ? base + '-' : '') + 'policy-story.' + ext;
+      videoFile = new File([videoBlob], videoName, { type: plainType });
       $('dl').href = videoUrl; $('dl').setAttribute('download', videoName);
       $('out').hidden = false;
-      var canShare = navigator.canShare && navigator.canShare({ files: [new File([videoBlob], videoName, { type: videoBlob.type })] });
+      var canShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [videoFile] }));
       $('share').hidden = !canShare;
-      setStatus('Video ready (' + (videoBlob.size / 1048576).toFixed(1) + ' MB).');
+      setStatus('Video ready (' + (videoBlob.size / 1048576).toFixed(1) + ' MB).' +
+        (canShare ? ' Tap Share video and choose WhatsApp.' : ' Tap Download video, then send it from your Gallery or Files.'));
     };
     lock(true); $('out').hidden = true;
     setStatus('Recording the story, about ' + PolicyStory.TOTAL + ' seconds. Keep this screen open.');
@@ -190,12 +196,20 @@
   };
 
   $('share').onclick = function () {
-    if (!videoBlob) return;
-    var file = new File([videoBlob], videoName, { type: videoBlob.type });
-    var d = PolicyStory.normalize(data());
-    navigator.share({ files: [file], title: d.cust + ' policy story' })
-      .catch(function (e) { if (e && e.name !== 'AbortError') setStatus('Sharing failed. Use Download video and send it from your gallery.', true); });
+    if (!videoFile) return;
+    // Share only the file (no title or text): the most widely accepted form on Android.
+    navigator.share({ files: [videoFile] })
+      .then(function () { setStatus('Shared.'); })
+      .catch(function (e) {
+        if (e && e.name === 'AbortError') return; // the advisor closed the share menu
+        setStatus('Sharing did not open on this phone (' + ((e && (e.name || e.message)) || 'error') +
+          '). Tap Download video, then open it in your Gallery or Files and share to WhatsApp.', true);
+        $('dl').focus();
+      });
   };
+
+  /* ---------- offline support (same service worker as the CRM) ---------- */
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function () { /* optional */ });
 
   /* ---------- start ---------- */
   updateGoalFields(); refresh();
