@@ -1,10 +1,11 @@
 /* AptiWise service worker
  * - CRM pages always come from the network (lead data is private and must be fresh).
  *   If the phone is offline, a small offline page is shown instead of the browser error.
- * - The Policy Story tool (/story/) is cached so it opens even with a weak signal.
+ * - The Policy Story tool (/story/) loads from the internet first so updates arrive at once,
+ *   and falls back to a saved copy when offline or when the signal is too slow (4 s).
  * - Cross-origin requests (Supabase, fonts, Cashfree) are never touched.
  */
-const VERSION = 'aptiwise-v2';
+const VERSION = 'aptiwise-v3';
 const OFFLINE_URL = '/offline';
 const PRECACHE = [
   OFFLINE_URL,
@@ -35,20 +36,21 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Policy Story: serve from cache, refresh in the background.
+  // Policy Story: internet first (fresh code), saved copy when offline or too slow.
   if (url.pathname.startsWith('/story/')) {
+    const key = url.origin + url.pathname; // one saved copy per file, whatever the ?name= query
     event.respondWith(
-      caches.open(VERSION).then((cache) =>
-        cache.match(request, { ignoreSearch: true }).then((cached) => {
-          const network = fetch(request)
-            .then((response) => {
-              if (response.ok) void cache.put(request, response.clone());
-              return response;
-            })
-            .catch(() => cached);
-          return cached || network;
-        }),
-      ),
+      caches.open(VERSION).then((cache) => {
+        const network = fetch(request).then((response) => {
+          if (response.ok && !response.redirected) void cache.put(key, response.clone());
+          return response;
+        });
+        network.catch(() => {}); // avoid an unhandled rejection when the saved copy wins
+        const slow = new Promise((resolve) => setTimeout(resolve, 4000)).then(() => cache.match(key));
+        return Promise.race([network, slow.then((cached) => cached || network)])
+          .catch(() => cache.match(key))
+          .then((response) => response || network);
+      }),
     );
     return;
   }
