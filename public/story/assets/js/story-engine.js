@@ -20,6 +20,17 @@
   function lerp(a, b, t) { return a + (b - a) * t; }
   function inr(n) { return '₹' + Math.round(Math.max(0, n || 0)).toLocaleString('en-IN'); }
 
+  // Captions format amounts with money(); narration() swaps in a spoken form ("10 lakh rupees").
+  var money = inr;
+  function shortNum(x) { return String(Math.round(x * 100) / 100); }
+  function spokenMoney(n, lang) {
+    n = Math.round(Math.max(0, n || 0));
+    var rupees = lang === 'ta' ? ' ரூபாய்' : ' rupees';
+    if (n >= 10000000) return shortNum(n / 10000000) + (lang === 'ta' ? ' கோடி' : ' crore') + rupees;
+    if (n >= 100000) return shortNum(n / 100000) + (lang === 'ta' ? ' லட்சம்' : ' lakh') + rupees;
+    return n.toLocaleString('en-IN') + rupees;
+  }
+
   /* ---------- copy (English / Tamil) ---------- */
   var L = {
     en: {
@@ -35,9 +46,9 @@
           family: d.cust + ' takes care of the whole family.' }[d.goal];
       },
       tea: function (d, pd, n) {
-        if (pd <= d.tea) return ['Just ' + inr(pd) + ' a day.', 'Less than the price of one cup of tea.'];
-        if (n === 1) return ['Just ' + inr(pd) + ' a day.', 'About the price of one cup of tea. That is ' + inr(d.monthly) + ' a month.'];
-        return ['Just ' + inr(pd) + ' a day.', 'About the price of ' + n + ' cups of tea. That is ' + inr(d.monthly) + ' a month.'];
+        if (pd <= d.tea) return ['Just ' + money(pd) + ' a day.', 'Less than the price of one cup of tea.'];
+        if (n === 1) return ['Just ' + money(pd) + ' a day.', 'About the price of one cup of tea. That is ' + money(d.monthly) + ' a month.'];
+        return ['Just ' + money(pd) + ' a day.', 'About the price of ' + n + ' cups of tea. That is ' + money(d.monthly) + ' a month.'];
       },
       caps: function (d, pd, n) {
         var g = L.en.goal(d);
@@ -45,9 +56,9 @@
           ['This is ' + d.cust + '.', L.en.intro(d)],
           [d.cust + "'s dream: " + g + '.', 'Big dreams need a plan' + (d.plan ? '. ' + d.cust + ' chooses ' + d.plan + '.' : '.')],
           L.en.tea(d, pd, n),
-          ['Protected from day one.', 'If something happens to ' + d.cust + ', the family gets ' + inr(d.sa) + '.'],
-          ['Year after year, the plan keeps working.', inr(d.monthly) + ' a month, until ' + (d.year + d.years) + '.'],
-          ['Goal reached: ' + g + '.', 'Premiums paid over ' + d.years + ' years: ' + inr(d.monthly * 12 * d.years) + '. Cover all along: ' + inr(d.sa) + '.'],
+          ['Protected from day one.', 'If something happens to ' + d.cust + ', the family gets ' + money(d.sa) + '.'],
+          ['Year after year, the plan keeps working.', money(d.monthly) + ' a month, until ' + (d.year + d.years) + '.'],
+          ['Goal reached: ' + g + '.', 'Premiums paid over ' + d.years + ' years: ' + money(d.monthly * 12 * d.years) + '. Cover all along: ' + money(d.sa) + '.'],
           [d.closing || 'Plan your future today.', 'Illustration only. Actual benefits as per the policy document.']
         ];
       },
@@ -67,10 +78,10 @@
           family: d.cust + ' முழு குடும்பத்தையும் கவனித்துக்கொள்கிறார்.' }[d.goal];
       },
       tea: function (d, pd, n) {
-        var h = 'ஒரு நாளைக்கு வெறும் ' + inr(pd) + '.';
+        var h = 'ஒரு நாளைக்கு வெறும் ' + money(pd) + '.';
         if (pd <= d.tea) return [h, 'ஒரு டீ விலையை விடக் குறைவு!'];
-        if (n === 1) return [h, 'ஒரு டீ விலை தான்! மாதம் ' + inr(d.monthly) + '.'];
-        return [h, 'சுமார் ' + n + ' டீ விலை. மாதம் ' + inr(d.monthly) + '.'];
+        if (n === 1) return [h, 'ஒரு டீ விலை தான்! மாதம் ' + money(d.monthly) + '.'];
+        return [h, 'சுமார் ' + n + ' டீ விலை. மாதம் ' + money(d.monthly) + '.'];
       },
       caps: function (d, pd, n) {
         var g = L.ta.goal(d);
@@ -78,9 +89,9 @@
           ['இவர் ' + d.cust + '.', L.ta.intro(d)],
           [d.cust + ' அவர்களின் கனவு: ' + g + '.', 'பெரிய கனவுக்கு ஒரு திட்டம் வேண்டும்' + (d.plan ? '. ' + d.cust + ' தேர்ந்தெடுத்தது ' + d.plan + '.' : '.')],
           L.ta.tea(d, pd, n),
-          ['முதல் நாளிலிருந்தே பாதுகாப்பு.', d.cust + ' அவர்களுக்கு ஏதேனும் நேர்ந்தால், குடும்பத்திற்கு ' + inr(d.sa) + ' கிடைக்கும்.'],
-          ['ஆண்டுகள் செல்ல, திட்டம் வேலை செய்கிறது.', 'மாதம் ' + inr(d.monthly) + ', ' + (d.year + d.years) + ' வரை.'],
-          ['இலக்கு நிறைவேறியது: ' + g + '.', d.years + ' ஆண்டுகளில் செலுத்தும் பிரீமியம்: ' + inr(d.monthly * 12 * d.years) + '. காப்பீடு: ' + inr(d.sa) + '.'],
+          ['முதல் நாளிலிருந்தே பாதுகாப்பு.', d.cust + ' அவர்களுக்கு ஏதேனும் நேர்ந்தால், குடும்பத்திற்கு ' + money(d.sa) + ' கிடைக்கும்.'],
+          ['ஆண்டுகள் செல்ல, திட்டம் வேலை செய்கிறது.', 'மாதம் ' + money(d.monthly) + ', ' + (d.year + d.years) + ' வரை.'],
+          ['இலக்கு நிறைவேறியது: ' + g + '.', d.years + ' ஆண்டுகளில் செலுத்தும் பிரீமியம்: ' + money(d.monthly * 12 * d.years) + '. காப்பீடு: ' + money(d.sa) + '.'],
           [d.closing || 'இன்றே உங்கள் எதிர்காலத்தைத் திட்டமிடுங்கள்.', 'இது விளக்கத்திற்கு மட்டுமே. பலன்கள் பாலிசி ஆவணத்தின்படி.']
         ];
       },
@@ -93,6 +104,9 @@
     this.cv = canvas;
     this.ctx = canvas.getContext('2d');
     canvas.width = W; canvas.height = H;
+    this.durs = [];
+    for (var k = 0; k < N; k++) this.durs.push(DUR);
+    this.total = TOTAL;
     this.T = DUR * 0.6;
     this.playing = false;
     this.loop = false;
@@ -103,14 +117,14 @@
     function frame(now) {
       if (self.playing) {
         self.T += Math.min(0.1, (now - last) / 1000);
-        if (self.T >= TOTAL) {
+        if (self.T >= self.total) {
           if (self.loop) { self.T = 0; }
-          else { self.T = TOTAL - 0.001; self.playing = false; if (self.onEnd) self.onEnd(); }
+          else { self.T = self.total - 0.001; self.playing = false; if (self.onEnd) self.onEnd(); }
         }
       }
       last = now;
       self.render();
-      if (self.onTick) self.onTick(self.T / TOTAL);
+      if (self.onTick) self.onTick(self.T / self.total);
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);
@@ -142,14 +156,45 @@
   };
 
   PolicyStory.prototype.set = function (o) { this.d = PolicyStory.normalize(o); };
-  PolicyStory.prototype.play = function () { if (this.T >= TOTAL - 0.01) this.T = 0; this.playing = true; };
+  PolicyStory.prototype.play = function () { if (this.T >= this.total - 0.01) this.T = 0; this.playing = true; };
   PolicyStory.prototype.pause = function () { this.playing = false; };
   PolicyStory.prototype.restart = function () { this.T = 0; this.playing = true; };
-  PolicyStory.prototype.seek = function (sec) { this.T = Math.min(Math.max(sec, 0), TOTAL - 0.001); };
+  PolicyStory.prototype.seek = function (sec) { this.T = Math.min(Math.max(sec, 0), this.total - 0.001); };
+
+  /** Seconds per scene (each at least 5). Pass nothing to reset to the default 5 s scenes. */
+  PolicyStory.prototype.setDurations = function (secs) {
+    this.durs = [];
+    for (var k = 0; k < N; k++) this.durs.push(Math.max(DUR, (secs && +secs[k]) || DUR));
+    this.total = this.durs.reduce(function (a, b) { return a + b; }, 0);
+    if (this.T > this.total) this.T = this.total - 0.001;
+  };
+  PolicyStory.prototype.sceneStart = function (i) {
+    var t = 0;
+    for (var k = 0; k < i && k < N; k++) t += this.durs[k];
+    return t;
+  };
+  PolicyStory.prototype.sceneIndex = function (sec) {
+    var t = sec === undefined ? this.T : sec, acc = 0;
+    for (var k = 0; k < N; k++) { acc += this.durs[k]; if (t < acc) return k; }
+    return N - 1;
+  };
+
+  /** The words a narrator should say for each scene: caption heading + line, amounts in words. */
+  PolicyStory.prototype.narration = function () {
+    var d = this.d, S = L[d.lang], pd = d.monthly * 12 / 365, n = Math.max(1, Math.round(pd / d.tea));
+    money = function (x) { return spokenMoney(x, d.lang); };
+    var caps;
+    try { caps = S.caps(d, pd, n); } finally { money = inr; }
+    var lines = caps.map(function (c) { return (c[0] + ' ' + c[1]).replace(/\s+/g, ' ').trim(); });
+    if (d.adv) lines[N - 1] += d.lang === 'ta' ? ' \u0ba4\u0bca\u0b9f\u0bb0\u0bcd\u0baa\u0bc1\u0b95\u0bcd\u0b95\u0bc1: ' + d.adv + '.' : ' Talk to ' + d.adv + '.';
+    return lines;
+  };
 
   PolicyStory.prototype.render = function () {
     var ctx = this.ctx, d = this.d, S = L[d.lang];
-    var i = Math.min(N - 1, Math.floor(this.T / DUR)), t = (this.T - i * DUR) / DUR;
+    // Scene animations run on a 5-second scale; a longer scene (to fit the voice) holds its last frame
+    // while looping effects (rain, steam, confetti) keep moving.
+    var i = this.sceneIndex(), t = (this.T - this.sceneStart(i)) / DUR;
     var pd = d.monthly * 12 / 365, n = Math.max(1, Math.round(pd / d.tea));
     var g = new Gfx(ctx, d);
     ctx.save(); ctx.clearRect(0, 0, W, H);
@@ -379,7 +424,7 @@
       var c = g.c;
       g.sky('#FFD27A', '#FFF3D6'); g.ground(C.leaf, C.leafD);
       for (var k = 0; k < 60; k++) {
-        var x = (k * 137) % W, sp = 200 + (k * 53) % 220, y = ((k * 71) % 300) - 120 + t * sp * 1.4, col = [C.rose, C.gold, C.teal, C.deep, C.saffron][k % 5];
+        var x = (k * 137) % W, sp = 200 + (k * 53) % 220, y = (((k * 71) % 300) + t * sp * 1.4) % 1000 - 120, col = [C.rose, C.gold, C.teal, C.deep, C.saffron][k % 5];
         c.save(); c.translate(x + Math.sin(t * 6 + k) * 14, y); c.rotate(t * 5 + k); c.fillStyle = col; c.fillRect(-7, -4, 14, 8); c.restore();
       }
       var jump = -Math.abs(Math.sin(t * 10)) * 10 * ease(clamp(t, 0, 0.3)), wave = ease(clamp(t, 0.2, 0.4));
