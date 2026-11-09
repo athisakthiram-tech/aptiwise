@@ -55,6 +55,8 @@
     this._fileNode = null;
     this._timer = null;
     this._drone = null;
+    this._voice = null;      // { buffers: AudioBuffer[], starts: number[] }
+    this._voiceNodes = [];
   }
 
   StoryMusic.prototype.ensure = function () {
@@ -70,6 +72,9 @@
     // Make-up gain after the compressor so the music is clearly audible on phone speakers
     var post = ctx.createGain();
     post.gain.value = 1.8;
+    // Music goes through its own bus so it can be turned down under the voice-over.
+    this.bus = ctx.createGain();
+    this.bus.connect(this.master);
     this.master.connect(comp);
     comp.connect(post);
     post.connect(ctx.destination);
@@ -77,6 +82,11 @@
     post.connect(this.dest);
     this.noise = makeNoise(ctx);
     return true;
+  };
+
+  /** Create and resume the audio engine. Call directly inside a tap, before any waiting. */
+  StoryMusic.prototype.unlock = function () {
+    if (this.ensure() && this.ctx.state === 'suspended') this.ctx.resume();
   };
 
   /** 'gentle' | 'festive' | 'file' | 'off' */
@@ -97,13 +107,39 @@
     this.fileEl.src = this.fileUrl || '';
   };
 
-  StoryMusic.prototype.hasSound = function () {
+  StoryMusic.prototype.hasMusic = function () {
     return this.style === 'gentle' || this.style === 'festive' || (this.style === 'file' && !!this.fileUrl);
+  };
+  StoryMusic.prototype.hasSound = function () {
+    return this.hasMusic() || !!this._voice;
+  };
+
+  /** Decode voice clips (ArrayBuffers of MP3) and return their AudioBuffers. */
+  StoryMusic.prototype.decodeVoice = function (arrayBuffers) {
+    if (!this.ensure()) return Promise.reject(new Error('Audio is not supported in this browser.'));
+    var ctx = this.ctx;
+    return Promise.all(arrayBuffers.map(function (ab) {
+      return new Promise(function (resolve, reject) {
+        var p = ctx.decodeAudioData(ab, resolve, reject);
+        if (p && p.then) p.then(resolve, reject);
+      });
+    }));
+  };
+
+  /** Voice-over: one AudioBuffer per scene, started at that scene's start time (seconds). null clears it. */
+  StoryMusic.prototype.setVoice = function (buffers, starts) {
+    this._stopVoice();
+    this._voice = buffers ? { buffers: buffers, starts: starts } : null;
+  };
+
+  StoryMusic.prototype._stopVoice = function () {
+    this._voiceNodes.forEach(function (n) { try { n.stop(); } catch (e) { /* already stopped */ } });
+    this._voiceNodes = [];
   };
 
   /** Start (or restart) from a story time in seconds. Call from a click so the browser allows sound. */
   StoryMusic.prototype.start = function (storySeconds) {
-    if (this.style === 'off' || !this.ensure()) return;
+    if (!this.hasSound() || !this.ensure()) return;
     var ctx = this.ctx, self = this;
     if (ctx.state === 'suspended') ctx.resume();
     this._halt(0);
@@ -113,10 +149,14 @@
     this.master.gain.cancelScheduledValues(now);
     this.master.gain.setValueAtTime(0, now);
     this.master.gain.linearRampToValueAtTime(this.volume, now + 0.6);
+    // Duck the music under the voice-over
+    this.bus.gain.setValueAtTime(this._voice ? 0.32 : 1, now);
+    this._startVoice(storySeconds || 0, now);
+    if (!this.hasMusic()) return;
 
     if (this.style === 'file') {
       if (!this.fileUrl) return;
-      if (!this._fileNode) { this._fileNode = ctx.createMediaElementSource(this.fileEl); this._fileNode.connect(this.master); }
+      if (!this._fileNode) { this._fileNode = ctx.createMediaElementSource(this.fileEl); this._fileNode.connect(this.bus); }
       try { this.fileEl.currentTime = this.fileEl.duration ? (storySeconds % this.fileEl.duration) : 0; } catch (e) { /* not loaded yet */ }
       var p = this.fileEl.play(); if (p && p.catch) p.catch(function () {});
       return;
@@ -126,7 +166,7 @@
     var stepDur = 60 / st.bpm / 2;
     this._step = Math.floor((storySeconds || 0) / stepDur) % 64;
     this._next = now + 0.05;
-    this._drone = startDrone(ctx, this.master);
+    this._drone = startDrone(ctx, this.bus);
     this._timer = setInterval(function () { self._schedule(st, stepDur); }, 40);
     this._schedule(st, stepDur);
   };
@@ -138,22 +178,44 @@
       var s = this._step, t = this._next, inBar = s % 16;
       if (this._drone) this._drone.level(mix.drone, t);
       var m = MELODY[s];
-      if (m && m !== '.') pluck(ctx, this.master, NOTE[m], t, 0.17 * mix.lead * st.lead);
-      if (inBar === 0) pluck(ctx, this.master, NOTE[BASS[Math.floor(s / 16)]], t, 0.16, true);
+      if (m && m !== '.') pluck(ctx, this.bus, NOTE[m], t, 0.17 * mix.lead * st.lead);
+      if (inBar === 0) pluck(ctx, this.bus, NOTE[BASS[Math.floor(s / 16)]], t, 0.16, true);
       var tb = mix.tabla * st.tabla;
       if (tb > 0) {
-        if (inBar === 0 || inBar === 6 || inBar === 8) tablaLow(ctx, this.master, this.noise, t, 0.32 * tb);
-        if (inBar === 4 || inBar === 12) tablaHigh(ctx, this.master, this.noise, t, 0.16 * tb);
-        if (tb >= 1 && (inBar === 2 || inBar === 10 || inBar === 14)) tablaHigh(ctx, this.master, this.noise, t, 0.07 * tb);
+        if (inBar === 0 || inBar === 6 || inBar === 8) tablaLow(ctx, this.bus, this.noise, t, 0.32 * tb);
+        if (inBar === 4 || inBar === 12) tablaHigh(ctx, this.bus, this.noise, t, 0.16 * tb);
+        if (tb >= 1 && (inBar === 2 || inBar === 10 || inBar === 14)) tablaHigh(ctx, this.bus, this.noise, t, 0.07 * tb);
       }
       var bl = Math.max(mix.bells, st.bells * (mix.bells > 0 ? 1 : 0));
-      if (bl > 0 && inBar % 2 === 0) bell(ctx, this.master, NOTE[BELLS[(s / 2) % BELLS.length]], t, 0.05 * bl);
+      if (bl > 0 && inBar % 2 === 0) bell(ctx, this.bus, NOTE[BELLS[(s / 2) % BELLS.length]], t, 0.05 * bl);
       this._step = (s + 1) % 64;
       this._next += stepDur;
     }
   };
 
+  StoryMusic.prototype._startVoice = function (storySeconds, now) {
+    this._stopVoice();
+    if (!this._voice) return;
+    var ctx = this.ctx, self = this, v = this._voice;
+    var voiceGain = ctx.createGain();
+    voiceGain.gain.value = 1.1;
+    voiceGain.connect(this.master);
+    v.buffers.forEach(function (buf, i) {
+      if (!buf) return;
+      var lead = 0.35; // a short pause after each scene appears, before the voice starts
+      var at = v.starts[i] + lead;
+      if (at + buf.duration <= storySeconds) return; // already spoken
+      var src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(voiceGain);
+      var offset = Math.max(0, storySeconds - at);
+      src.start(now + Math.max(0, at - storySeconds) + 0.05, offset);
+      self._voiceNodes.push(src);
+    });
+  };
+
   StoryMusic.prototype._halt = function (fade) {
+    this._stopVoice();
     if (this._timer) { clearInterval(this._timer); this._timer = null; }
     if (this._drone) { this._drone.stop(fade); this._drone = null; }
     if (this.fileEl) this.fileEl.pause();

@@ -36,3 +36,23 @@ npm run deploy:cloudflare
 ```
 
 The command uses the official `@vinext/cloudflare` deployment CLI. `wrangler.jsonc` intentionally contains no account identifier, API token, Supabase value, or other secret.
+
+## Policy Story voice-over (Sarvam AI)
+
+The Story Maker's voice-over is made by `POST /api/story/voice`, which only answers logged-in advisors and calls Sarvam AI text-to-speech (`https://api.sarvam.ai/text-to-speech`). The key stays on the server.
+
+Voices: Tamil male `gokul_ta_narration` (Bulbul v4 Flash, the cheapest), Tamil female `kavitha`, English `aditya` / `priya` (Bulbul v3). A story is about 600 characters, so roughly Rs 0.60 per video on v4 Flash and Rs 1.80 on v3 (see https://docs.sarvam.ai/api-reference-docs/pricing). New verified accounts get free starting credits.
+
+One-time setup:
+
+1. Sign up at https://dashboard.sarvam.ai and verify the account.
+2. Create an **API key** in the dashboard.
+3. Store it as a Worker secret (never in git, `.env.local` you commit, or `wrangler.jsonc`):
+
+   ```bash
+   npx wrangler secret put SARVAM_API_KEY
+   ```
+
+4. Top up credits from **Settings → Billing → Add Credits** when the free credits run low.
+
+Without the secret the endpoint answers `503 not_configured` and the Story Maker shows "Voice-over is not set up yet"; story videos without voice keep working.

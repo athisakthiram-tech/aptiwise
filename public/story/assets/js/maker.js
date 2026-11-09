@@ -56,9 +56,8 @@
 
   /* ---------- music ---------- */
   var music = window.StoryMusic ? new window.StoryMusic() : null;
-  var SCENE_SECONDS = PolicyStory.TOTAL / 7;
   if (music) {
-    music.sceneOf = function () { return Math.floor(story.T / SCENE_SECONDS); };
+    music.sceneOf = function () { return story.sceneIndex(); };
     var savedStyle = store('aw-story-music');
     if (savedStyle && savedStyle !== 'file') $('music').value = savedStyle;
     music.setStyle($('music').value);
@@ -86,24 +85,106 @@
   story.onTick = function (p) {
     $('prog').style.width = (p * 100) + '%';
     // Fade the music out over the last 1.5 seconds of the story
-    if (music && story.playing && !fadeStarted && story.T > PolicyStory.TOTAL - 1.5) { fadeStarted = true; music.fadeOut(1.5); }
+    if (music && story.playing && !fadeStarted && story.T > story.total - 1.5) { fadeStarted = true; music.fadeOut(1.5); }
   };
   story.onEnd = function () {
     $('play').textContent = 'Play again';
     if (music) music.pause();
     if (recorder && recorder.state === 'recording') setTimeout(function () { recorder.stop(); }, 150);
   };
-  function startPlayback(fromStart) {
-    if (fromStart) story.restart(); else story.play();
-    fadeStarted = false;
-    if (music) music.start(story.T);
-    $('play').textContent = 'Pause';
+  /* ---------- voice-over (logged-in advisors; voice made on the AptiWise server) ---------- */
+  var voiceCache = {};
+  function voiceChoice() { return $('voice').value; } // 'off' | 'female' | 'male'
+  function showVoiceMsg(text, link, isError) {
+    var el = $('voice-msg');
+    el.textContent = text;
+    el.classList.toggle('err', !!(link || isError));
+    if (link) {
+      el.appendChild(document.createTextNode(' '));
+      var a = document.createElement('a');
+      a.href = link.href; a.textContent = link.label;
+      el.appendChild(a);
+    }
+  }
+  function base64ToArrayBuffer(b64) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+  /** Gets the voice for the current story and fits the scenes to it. Resolves true when ready to play. */
+  function prepareVoice() {
+    if (!music || voiceChoice() === 'off') {
+      if (music) music.setVoice(null);
+      story.setDurations(null);
+      return Promise.resolve(true);
+    }
+    var lines = story.narration(), lang = lang_(), gender = voiceChoice();
+    var key = JSON.stringify([lines, lang, gender]);
+    var cached = voiceCache[key];
+    var job = cached ? Promise.resolve(cached) : fetch('/api/story/voice', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lines: lines, lang: lang, gender: gender })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (!res.ok) { var e = new Error(body.error || 'Voice-over failed.'); e.code = body.code || res.status; throw e; }
+        return music.decodeVoice(body.clips.map(base64ToArrayBuffer));
+      });
+    }).then(function (buffers) {
+      voiceCache = {}; voiceCache[key] = buffers; // keep only the latest story's voice
+      return buffers;
+    });
+    if (!cached) setStatus('Preparing the voice-over...');
+    return job.then(function (buffers) {
+      // Each scene lasts long enough for its line (+ a short pause); the last one leaves room to fade out.
+      story.setDurations(buffers.map(function (b, i) { return 0.35 + b.duration + (i === buffers.length - 1 ? 2.0 : 0.6); }));
+      var starts = buffers.map(function (b, i) { return story.sceneStart(i); });
+      music.setVoice(buffers, starts);
+      if (!cached) setStatus('');
+      showVoiceMsg(lang === 'ta' ? 'Voice-over ready. Tip: type names in Tamil letters so they are read correctly.' : 'Voice-over ready.');
+      return true;
+    }).catch(function (e) {
+      music.setVoice(null);
+      story.setDurations(null);
+      setStatus('');
+      if (e.code === 'login_required' || e.code === 401) {
+        showVoiceMsg('Voice-over is free for AptiWise members.', { href: '/login', label: 'Log in or create a free account' });
+      } else {
+        showVoiceMsg((e.message || 'Voice-over failed.') + ' You can choose No voice and continue.', null, true);
+      }
+      return false;
+    });
+  }
+  function lang_() { return lang; }
+
+  var busy = false;
+  function startPlayback(fromStart, then) {
+    if (busy) return;
+    if (music) music.unlock(); // inside the tap, so the phone allows sound
+    busy = true; $('play').disabled = true; $('restart').disabled = true;
+    prepareVoice().then(function (ok) {
+      busy = false; $('play').disabled = false; $('restart').disabled = false;
+      if (!ok) { if (then) then(false); return; }
+      if (fromStart) story.restart(); else story.play();
+      fadeStarted = false;
+      if (music) music.start(story.T);
+      $('play').textContent = 'Pause';
+      if (then) then(true);
+    });
   }
   $('play').onclick = function () {
     if (story.playing) { story.pause(); if (music) music.pause(); $('play').textContent = 'Play story'; }
     else startPlayback(false);
   };
   $('restart').onclick = function () { startPlayback(true); };
+  $('voice').addEventListener('change', function () {
+    store('aw-story-voice', voiceChoice());
+    if (story.playing) { story.pause(); if (music) music.pause(); $('play').textContent = 'Play story'; }
+    if (voiceChoice() === 'off') { if (music) music.setVoice(null); story.setDurations(null); showVoiceMsg('No voice. Music only.'); }
+    else showVoiceMsg('Reads the story aloud in the story language. Free for AptiWise members. Tap Play story to hear it.');
+  });
+  (function () { var v = store('aw-story-voice'); if (v === 'female' || v === 'male' || v === 'off') $('voice').value = v; })();
 
   /* ---------- uploads ---------- */
   function readImage(file) {
@@ -158,6 +239,14 @@
 
   $('rec').onclick = function () {
     if (music && music.style === 'file' && !music.fileUrl) { setStatus('Choose a music file first, or pick another music option.', true); return; }
+    if (music) music.unlock();
+    lock(true);
+    prepareVoice().then(function (ok) {
+      if (!ok) { lock(false); return; }
+      beginRecording();
+    });
+  };
+  function beginRecording() {
     var audio = music ? music.stream() : null;
     var withAudio = !!(audio && audio.getAudioTracks().length);
     var types = withAudio
@@ -168,7 +257,7 @@
     var chunks = [], canvasStream = $('cv').captureStream(30);
     var stream = withAudio ? new MediaStream(canvasStream.getVideoTracks().concat(audio.getAudioTracks())) : canvasStream;
     try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5000000, audioBitsPerSecond: 128000 } : {}); }
-    catch (e) { setStatus('Video recording could not start in this browser.', true); return; }
+    catch (e) { lock(false); setStatus('Video recording could not start in this browser.', true); return; }
     recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     recorder.onstop = function () {
       lock(false);
@@ -194,8 +283,10 @@
         (canShare ? ' Tap Share video and choose WhatsApp.' : ' Tap Download video, then send it from your Gallery or Files.'));
     };
     lock(true); $('out').hidden = true; $('save-lead').hidden = true;
-    setStatus('Recording the story, about ' + PolicyStory.TOTAL + ' seconds. Keep this screen open.');
-    startPlayback(true);
+    setStatus('Recording the story, about ' + Math.round(story.total) + ' seconds. Keep this screen open.');
+    story.restart(); fadeStarted = false;
+    if (music) music.start(0);
+    $('play').textContent = 'Pause';
     recorder.start(500);
   };
 
