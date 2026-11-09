@@ -54,14 +54,56 @@
   $('lang-en').onclick = function () { setLang('en'); };
   $('lang-ta').onclick = function () { setLang('ta'); };
 
+  /* ---------- music ---------- */
+  var music = window.StoryMusic ? new window.StoryMusic() : null;
+  var SCENE_SECONDS = PolicyStory.TOTAL / 7;
+  if (music) {
+    music.sceneOf = function () { return Math.floor(story.T / SCENE_SECONDS); };
+    var savedStyle = store('aw-story-music');
+    if (savedStyle && savedStyle !== 'file') $('music').value = savedStyle;
+    music.setStyle($('music').value);
+  } else {
+    $('music').disabled = true;
+    $('music-msg').textContent = 'Music is not supported in this browser.';
+  }
+  $('music').addEventListener('change', function () {
+    var v = $('music').value;
+    $('musicfile-wrap').hidden = v !== 'file';
+    if (v !== 'file') store('aw-story-music', v);
+    if (music) music.setStyle(v);
+    $('music-msg').textContent = v === 'file'
+      ? 'Choose a song or tune you have the right to share. It is saved in the video.'
+      : v === 'off' ? 'The video will be silent.' : 'Plays with the story and is saved in the video. Tap Play story to hear it.';
+  });
+  $('musicfile').addEventListener('change', function () {
+    var f = $('musicfile').files[0];
+    if (music) music.setFile(f || null);
+    $('music-msg').textContent = f ? 'Using ' + f.name + '. Tap Play story to hear it.' : 'Choose a music file.';
+  });
+
   /* ---------- playback ---------- */
-  story.onTick = function (p) { $('prog').style.width = (p * 100) + '%'; };
-  story.onEnd = function () { $('play').textContent = 'Play again'; if (recorder && recorder.state === 'recording') recorder.stop(); };
-  $('play').onclick = function () {
-    if (story.playing) { story.pause(); $('play').textContent = 'Play story'; }
-    else { story.play(); $('play').textContent = 'Pause'; }
+  var fadeStarted = false;
+  story.onTick = function (p) {
+    $('prog').style.width = (p * 100) + '%';
+    // Fade the music out over the last 1.5 seconds of the story
+    if (music && story.playing && !fadeStarted && story.T > PolicyStory.TOTAL - 1.5) { fadeStarted = true; music.fadeOut(1.5); }
   };
-  $('restart').onclick = function () { story.restart(); $('play').textContent = 'Pause'; };
+  story.onEnd = function () {
+    $('play').textContent = 'Play again';
+    if (music) music.pause();
+    if (recorder && recorder.state === 'recording') setTimeout(function () { recorder.stop(); }, 150);
+  };
+  function startPlayback(fromStart) {
+    if (fromStart) story.restart(); else story.play();
+    fadeStarted = false;
+    if (music) music.start(story.T);
+    $('play').textContent = 'Pause';
+  }
+  $('play').onclick = function () {
+    if (story.playing) { story.pause(); if (music) music.pause(); $('play').textContent = 'Play story'; }
+    else startPlayback(false);
+  };
+  $('restart').onclick = function () { startPlayback(true); };
 
   /* ---------- uploads ---------- */
   function readImage(file) {
@@ -112,14 +154,20 @@
   var canRecord = !!(window.MediaRecorder && $('cv').captureStream);
   if (!canRecord) { $('rec').disabled = true; setStatus('This browser cannot make videos. Use Chrome, or play the story and use your phone screen recorder.'); }
 
-  function lock(on) { $('rec').disabled = on; $('play').disabled = on; $('restart').disabled = on; $('form').querySelectorAll('input,button').forEach(function (el) { el.disabled = on; }); }
+  function lock(on) { $('rec').disabled = on; $('play').disabled = on; $('restart').disabled = on; $('form').querySelectorAll('input,button,select').forEach(function (el) { el.disabled = on; }); }
 
   $('rec').onclick = function () {
-    var types = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    if (music && music.style === 'file' && !music.fileUrl) { setStatus('Choose a music file first, or pick another music option.', true); return; }
+    var audio = music ? music.stream() : null;
+    var withAudio = !!(audio && audio.getAudioTracks().length);
+    var types = withAudio
+      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
     var mime = types.filter(function (m) { return MediaRecorder.isTypeSupported(m); })[0] || '';
     var ext = mime.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
-    var chunks = [], stream = $('cv').captureStream(30);
-    try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5000000 } : {}); }
+    var chunks = [], canvasStream = $('cv').captureStream(30);
+    var stream = withAudio ? new MediaStream(canvasStream.getVideoTracks().concat(audio.getAudioTracks())) : canvasStream;
+    try { recorder = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 5000000, audioBitsPerSecond: 128000 } : {}); }
     catch (e) { setStatus('Video recording could not start in this browser.', true); return; }
     recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     recorder.onstop = function () {
@@ -137,7 +185,7 @@
     };
     lock(true); $('out').hidden = true;
     setStatus('Recording the story, about ' + PolicyStory.TOTAL + ' seconds. Keep this screen open.');
-    story.restart(); $('play').textContent = 'Pause';
+    startPlayback(true);
     recorder.start(500);
   };
 

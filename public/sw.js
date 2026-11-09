@@ -4,7 +4,7 @@
  * - The Policy Story tool (/story/) is cached so it opens even with a weak signal.
  * - Cross-origin requests (Supabase, fonts, Cashfree) are never touched.
  */
-const VERSION = 'aptiwise-v1';
+const VERSION = 'aptiwise-v2';
 const OFFLINE_URL = '/offline';
 const PRECACHE = [
   OFFLINE_URL,
@@ -13,6 +13,7 @@ const PRECACHE = [
   '/story/',
   '/story/assets/css/style.css',
   '/story/assets/js/story-engine.js',
+  '/story/assets/js/story-music.js',
   '/story/assets/js/maker.js',
 ];
 

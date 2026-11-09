@@ -54,6 +54,18 @@
       </div>
 
       <fieldset>
+        <legend>Music</legend>
+        <label class="full">Background music<select id="music">
+          <option value="gentle">Gentle veena (original, free to share)</option>
+          <option value="festive">Festive (original, free to share)</option>
+          <option value="file">My own music file</option>
+          <option value="off">No music</option>
+        </select></label>
+        <label class="full" id="musicfile-wrap" hidden>Music file<input id="musicfile" type="file" accept="audio/*"></label>
+        <p class="hint full" id="music-msg">Plays with the story and is saved in the video. Tap Play story to hear it.</p>
+      </fieldset>
+
+      <fieldset>
         <legend>Quotation</legend>
         <label class="full">Upload quotation (photo or PDF)<input id="quote" type="file" accept="image/*,application/pdf"></label>
         <p class="hint full" id="quote-msg">Shown in the last scene. For a PDF, the first page is used.</p>
@@ -102,6 +114,7 @@
 </footer>
 
 <script src="assets/js/story-engine.js"></script>
+<script src="assets/js/story-music.js"></script>
 <script src="assets/js/maker.js"></script>
 </body>
 </html>
