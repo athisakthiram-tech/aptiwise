@@ -119,6 +119,11 @@ details fieldset { margin-top: 14px; }
 .controls { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 420px; }
 .status { min-height: 1.5em; text-align: center; font-size: 14px; color: var(--muted); max-width: 400px; margin: 0; }
 .err { color: #C0392B; }
+.save-lead { width: 100%; max-width: 380px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  padding: 16px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.save-lead-title { margin: 0; font-family: var(--display); font-weight: 700; font-size: 18px; }
+.save-lead-text { margin: 0; font-size: 14px; color: var(--muted); }
+.save-lead a:not(.btn) { color: var(--ink); font-weight: 600; }
 
 @media (max-width: 860px) {
   .hero .container, .tea { grid-template-columns: minmax(0, 1fr); }

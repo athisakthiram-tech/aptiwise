@@ -5,7 +5,7 @@
  *   and falls back to a saved copy when offline or when the signal is too slow (4 s).
  * - Cross-origin requests (Supabase, fonts, Cashfree) are never touched.
  */
-const VERSION = 'aptiwise-v3';
+const VERSION = 'aptiwise-v4';
 const OFFLINE_URL = '/offline';
 const PRECACHE = [
   OFFLINE_URL,

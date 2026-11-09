@@ -14,7 +14,13 @@ import {
   LeadOptionalFields,
   MoreDetails,
 } from '@/components/lead-optional-fields';
-export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
+export function LeadForm({
+  quotaReached = false,
+  defaultName = '',
+}: {
+  quotaReached?: boolean;
+  defaultName?: string;
+}) {
   const [state, action, pending] = useActionState<LeadActionState, FormData>(
     createLead,
     {},
@@ -49,6 +55,7 @@ export function LeadForm({ quotaReached = false }: { quotaReached?: boolean }) {
               <input
                 required
                 name="name"
+                defaultValue={defaultName}
                 autoComplete="name"
                 autoCapitalize="words"
                 enterKeyHint="next"
