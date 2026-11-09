@@ -37,7 +37,7 @@
   var SCENE_MIX = [
     { lead: 0.9, tabla: 0.4, bells: 0.0, drone: 1.0 }, // meet the family
     { lead: 1.0, tabla: 0.5, bells: 0.3, drone: 1.0 }, // the dream
-    { lead: 1.0, tabla: 1.0, bells: 0.0, drone: 0.8 }, // tea comparison
+    { lead: 1.0, tabla: 1.0, bells: 0.0, drone: 0.8 }, // daily premium comparison
     { lead: 0.6, tabla: 0.2, bells: 0.0, drone: 1.2 }, // protection in the rain
     { lead: 1.0, tabla: 1.0, bells: 0.2, drone: 0.8 }, // years pass
     { lead: 1.1, tabla: 1.2, bells: 1.0, drone: 0.7 }, // goal reached

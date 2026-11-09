@@ -31,6 +31,28 @@
     return n.toLocaleString('en-IN') + rupees;
   }
 
+  /* ---------- everyday comparison for the daily premium ----------
+   The first item that costs MORE than the daily premium is used: "less than one ___".
+   Prices are typical Tamil Nadu prices; above the last item there is no comparison. */
+  var COMPARE = [
+    { key: 'tea', price: 15, en: 'Less than one cup of tea.', ta: 'ஒரு டீ விலையை விடக் குறைவு!',
+      shortEn: 'less than one tea', shortTa: 'ஒரு டீ-யை விடக் குறைவு' },
+    { key: 'coffee', price: 30, en: 'Less than one cup of coffee.', ta: 'ஒரு காபி விலையை விடக் குறைவு!',
+      shortEn: 'less than one coffee', shortTa: 'ஒரு காபியை விடக் குறைவு' },
+    { key: 'meal', price: 120, en: 'Less than one meal.', ta: 'ஒரு வேளை சாப்பாட்டு விலையை விடக் குறைவு!',
+      shortEn: 'less than one meal', shortTa: 'ஒரு சாப்பாட்டை விடக் குறைவு' },
+    { key: 'petrol', price: 210, en: 'Less than two litres of petrol.', ta: 'இரண்டு லிட்டர் பெட்ரோல் விலையை விடக் குறைவு!',
+      shortEn: 'less than 2 litres of petrol', shortTa: '2 லிட்டர் பெட்ரோலை விடக் குறைவு' },
+    { key: 'dinner', price: 800, en: 'Less than one family dinner at a hotel.', ta: 'குடும்பத்துடன் ஒரு ஹோட்டல் சாப்பாட்டு விலையை விடக் குறைவு!',
+      shortEn: 'less than a family hotel dinner', shortTa: 'ஒரு குடும்ப ஹோட்டல் சாப்பாட்டை விடக் குறைவு' },
+    { key: 'movie', price: 1500, en: 'Less than one family movie outing.', ta: 'குடும்பத்துடன் ஒரு சினிமா செலவை விடக் குறைவு!',
+      shortEn: 'less than a family movie outing', shortTa: 'ஒரு குடும்ப சினிமா செலவை விடக் குறைவு' }
+  ];
+  function dailyCompare(pd) {
+    for (var k = 0; k < COMPARE.length; k++) if (pd < COMPARE[k].price) return COMPARE[k];
+    return null;
+  }
+
   /* ---------- copy (English / Tamil) ---------- */
   var L = {
     en: {
@@ -45,24 +67,24 @@
           retire: d.cust + ' works hard every day for the family.', home: d.cust + ' and the family live in a rented house.',
           family: d.cust + ' takes care of the whole family.' }[d.goal];
       },
-      tea: function (d, pd, n) {
-        if (pd <= d.tea) return ['Just ' + money(pd) + ' a day.', 'Less than the price of one cup of tea.'];
-        if (n === 1) return ['Just ' + money(pd) + ' a day.', 'About the price of one cup of tea. That is ' + money(d.monthly) + ' a month.'];
-        return ['Just ' + money(pd) + ' a day.', 'About the price of ' + n + ' cups of tea. That is ' + money(d.monthly) + ' a month.'];
+      daily: function (d, pd) {
+        var item = dailyCompare(pd);
+        return ['Just ' + money(pd) + ' a day.',
+          (item ? item.en : 'A small daily amount for the family\'s future.') + ' That is ' + money(d.monthly) + ' a month.'];
       },
       caps: function (d, pd, n) {
         var g = L.en.goal(d);
         return [
           ['This is ' + d.cust + '.', L.en.intro(d)],
           [d.cust + "'s dream: " + g + '.', 'Big dreams need a plan' + (d.plan ? '. ' + d.cust + ' chooses ' + d.plan + '.' : '.')],
-          L.en.tea(d, pd, n),
+          L.en.daily(d, pd),
           ['Protected from day one.', 'If something happens to ' + d.cust + ', the family gets ' + money(d.sa) + '.'],
           ['Year after year, the plan keeps working.', money(d.monthly) + ' a month, until ' + (d.year + d.years) + '.'],
           ['Goal reached: ' + g + '.', 'Premiums paid over ' + d.years + ' years: ' + money(d.monthly * 12 * d.years) + '. Cover all along: ' + money(d.sa) + '.'],
           [d.closing || 'Plan your future today.', 'Illustration only. Actual benefits as per the policy document.']
         ];
       },
-      perDay: 'per day', cups: 'cups of tea', cover: 'cover', year: 'Year', quote: 'Your quotation',
+      perDay: 'per day', cover: 'cover', year: 'Year', quote: 'Your quotation',
       advisor: 'Your insurance advisor', goalShort: { edu: 'Education', marriage: 'Marriage', retire: 'Retirement', home: 'Own home', family: 'Family protection' }
     },
     ta: {
@@ -77,25 +99,24 @@
           retire: d.cust + ' குடும்பத்திற்காக தினமும் உழைக்கிறார்.', home: d.cust + ' குடும்பத்துடன் வாடகை வீட்டில் வசிக்கிறார்.',
           family: d.cust + ' முழு குடும்பத்தையும் கவனித்துக்கொள்கிறார்.' }[d.goal];
       },
-      tea: function (d, pd, n) {
-        var h = 'ஒரு நாளைக்கு வெறும் ' + money(pd) + '.';
-        if (pd <= d.tea) return [h, 'ஒரு டீ விலையை விடக் குறைவு!'];
-        if (n === 1) return [h, 'ஒரு டீ விலை தான்! மாதம் ' + money(d.monthly) + '.'];
-        return [h, 'சுமார் ' + n + ' டீ விலை. மாதம் ' + money(d.monthly) + '.'];
+      daily: function (d, pd) {
+        var item = dailyCompare(pd);
+        return ['ஒரு நாளைக்கு வெறும் ' + money(pd) + '.',
+          (item ? item.ta : 'குடும்பத்தின் எதிர்காலத்திற்காக ஒரு சிறிய தினசரி தொகை.') + ' மாதம் ' + money(d.monthly) + '.'];
       },
       caps: function (d, pd, n) {
         var g = L.ta.goal(d);
         return [
           ['இவர் ' + d.cust + '.', L.ta.intro(d)],
           [d.cust + ' அவர்களின் கனவு: ' + g + '.', 'பெரிய கனவுக்கு ஒரு திட்டம் வேண்டும்' + (d.plan ? '. ' + d.cust + ' தேர்ந்தெடுத்தது ' + d.plan + '.' : '.')],
-          L.ta.tea(d, pd, n),
+          L.ta.daily(d, pd),
           ['முதல் நாளிலிருந்தே பாதுகாப்பு.', d.cust + ' அவர்களுக்கு ஏதேனும் நேர்ந்தால், குடும்பத்திற்கு ' + money(d.sa) + ' கிடைக்கும்.'],
           ['ஆண்டுகள் செல்ல, திட்டம் வேலை செய்கிறது.', 'மாதம் ' + money(d.monthly) + ', ' + (d.year + d.years) + ' வரை.'],
           ['இலக்கு நிறைவேறியது: ' + g + '.', d.years + ' ஆண்டுகளில் செலுத்தும் பிரீமியம்: ' + money(d.monthly * 12 * d.years) + '. காப்பீடு: ' + money(d.sa) + '.'],
           [d.closing || 'இன்றே உங்கள் எதிர்காலத்தைத் திட்டமிடுங்கள்.', 'இது விளக்கத்திற்கு மட்டுமே. பலன்கள் பாலிசி ஆவணத்தின்படி.']
         ];
       },
-      perDay: 'ஒரு நாளைக்கு', cups: 'டீ', cover: 'காப்பீடு', year: 'ஆண்டு', quote: 'உங்கள் கொட்டேஷன்',
+      perDay: 'ஒரு நாளைக்கு', cover: 'காப்பீடு', year: 'ஆண்டு', quote: 'உங்கள் கொட்டேஷன்',
       advisor: 'உங்கள் காப்பீட்டு ஆலோசகர்', goalShort: { edu: 'கல்வி', marriage: 'திருமணம்', retire: 'ஓய்வுக்காலம்', home: 'சொந்த வீடு', family: 'குடும்பப் பாதுகாப்பு' }
     }
   };
@@ -133,6 +154,8 @@
   PolicyStory.TOTAL = TOTAL;
   PolicyStory.GOAL_YEARS = GOAL_YEARS;
   PolicyStory.inr = inr;
+  /** The everyday item a daily premium is compared with, or null above the last item. */
+  PolicyStory.dailyCompare = dailyCompare;
   PolicyStory.normalize = function (o) {
     var goal = GOAL_YEARS[o.goal] ? o.goal : 'edu';
     return {
@@ -142,7 +165,6 @@
       sa: +o.sa || 0,
       monthly: +o.monthly || 0,
       years: Math.max(1, Math.round(+o.years || GOAL_YEARS[goal])),
-      tea: Math.max(1, +o.tea || 15),
       plan: (o.plan || '').trim(),
       closing: (o.closing || '').trim(),
       adv: (o.adv || '').trim(),
@@ -181,7 +203,7 @@
 
   /** The words a narrator should say for each scene: caption heading + line, amounts in words. */
   PolicyStory.prototype.narration = function () {
-    var d = this.d, S = L[d.lang], pd = d.monthly * 12 / 365, n = Math.max(1, Math.round(pd / d.tea));
+    var d = this.d, S = L[d.lang], pd = d.monthly * 12 / 365, n = 1;
     money = function (x) { return spokenMoney(x, d.lang); };
     var caps;
     try { caps = S.caps(d, pd, n); } finally { money = inr; }
@@ -195,7 +217,7 @@
     // Scene animations run on a 5-second scale; a longer scene (to fit the voice) holds its last frame
     // while looping effects (rain, steam, confetti) keep moving.
     var i = this.sceneIndex(), t = (this.T - this.sceneStart(i)) / DUR;
-    var pd = d.monthly * 12 / 365, n = Math.max(1, Math.round(pd / d.tea));
+    var pd = d.monthly * 12 / 365, n = 1;
     var g = new Gfx(ctx, d);
     ctx.save(); ctx.clearRect(0, 0, W, H);
     SCENES[i](g, t, d, S, pd, n);
@@ -263,6 +285,74 @@
       c.stroke();
     }
     c.restore();
+  };
+
+  /* Everyday items for the daily-premium comparison. Origin = bottom centre. */
+  G.item = function (key, t) {
+    var c = this.c, self = this;
+    function steam(x, y, h) {
+      c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 6; c.lineCap = 'round';
+      for (var k = -1; k <= 1; k++) {
+        c.beginPath();
+        for (var j = 0; j <= 10; j++) { var yy = y - j * h / 10, xx = x + k * 22 + Math.sin(j * 0.7 + t * 10 + k) * 9; if (j === 0) c.moveTo(xx, yy); else c.lineTo(xx, yy); }
+        c.stroke();
+      }
+    }
+    if (key === 'tea') { this.tea(0, 0, 1.7, t); return; }
+    if (key === 'coffee') {
+      // South Indian filter coffee: steel dabara (bowl) with a tumbler in it
+      c.fillStyle = '#AEB8C4'; c.beginPath(); c.moveTo(-120, -70); c.lineTo(120, -70); c.lineTo(90, 0); c.lineTo(-90, 0); c.closePath(); c.fill();
+      c.fillStyle = '#D5DCE4'; c.beginPath(); c.ellipse(0, -70, 120, 18, 0, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#C3CCD6'; c.beginPath(); c.moveTo(-58, -230); c.lineTo(58, -230); c.lineTo(46, -64); c.lineTo(-46, -64); c.closePath(); c.fill();
+      c.fillStyle = '#E3E8EE'; c.fillRect(-58, -236, 116, 12);
+      c.fillStyle = '#8B5A2B'; c.beginPath(); c.ellipse(0, -224, 54, 9, 0, 0, Math.PI * 2); c.fill();
+      steam(0, -244, 90);
+      return;
+    }
+    if (key === 'meal') {
+      // Meal on a banana leaf
+      c.save(); c.rotate(-0.08);
+      c.fillStyle = '#2E8B57'; c.beginPath(); c.ellipse(0, -60, 210, 70, 0, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#226B43'; c.lineWidth = 5; c.beginPath(); c.moveTo(-200, -60); c.lineTo(200, -60); c.stroke();
+      c.restore();
+      this.circ(-10, -78, 52, '#FFFFFF'); this.circ(-10, -84, 40, '#F7F7F2');
+      this.circ(90, -86, 24, '#E08A2C'); this.circ(130, -58, 20, '#F2C94C'); this.circ(-110, -60, 22, '#7CB342');
+      this.circ(-130, -100, 26, '#F6E3C3'); this.circ(60, -40, 16, '#C0392B');
+      steam(-10, -140, 70);
+      return;
+    }
+    if (key === 'petrol') {
+      // Fuel pump
+      this.rr(-80, -250, 140, 250, 18, '#E05A3A'); this.rr(-60, -226, 100, 64, 8, '#FFFFFF');
+      c.fillStyle = '#23306B'; this.font(800, 40, 'd'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('2L', -10, -193); c.textBaseline = 'alphabetic';
+      this.rr(-90, -14, 160, 14, 6, '#8A3020');
+      c.strokeStyle = '#2B2B2B'; c.lineWidth = 10; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(60, -200); c.quadraticCurveTo(130, -200, 120, -110); c.stroke();
+      this.rr(104, -120, 34, 54, 8, '#2B2B2B');
+      return;
+    }
+    if (key === 'dinner') {
+      // Family dinner: table with four plates
+      c.fillStyle = '#B5733A'; c.beginPath(); c.ellipse(0, -70, 220, 70, 0, 0, Math.PI * 2); c.fill();
+      this.rr(-16, -70, 32, 70, 6, '#8A5428');
+      [[-120, -78], [-40, -100], [40, -100], [120, -78]].forEach(function (p, i) {
+        self.circ(p[0], p[1], 32, '#FFFFFF'); self.circ(p[0], p[1], 20, ['#E08A2C', '#7CB342', '#F2C94C', '#C0392B'][i]);
+      });
+      steam(0, -120, 70);
+      return;
+    }
+    if (key === 'movie') {
+      // Cinema ticket
+      c.save(); c.rotate(-0.12);
+      this.rr(-180, -200, 360, 170, 20, '#E9A21A');
+      this.circ(-180, -115, 24, '#FFF6E0'); this.circ(180, -115, 24, '#FFF6E0');
+      c.setLineDash([10, 10]); c.strokeStyle = '#B97A06'; c.lineWidth = 5; c.beginPath(); c.moveTo(90, -190); c.lineTo(90, -40); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#7A4B00'; this.font(800, 70, 'd'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('\u2605', -40, -115); c.fillText('4', 135, -115);
+      c.textBaseline = 'alphabetic'; c.restore();
+      return;
+    }
+    // No everyday comparison (very large premium): the family's future
+    c.save(); c.translate(0, -130); c.scale(1.6, 1.6); this.goalIcon('family', 0, 0, 1); c.restore();
   };
 
   G.face = function (r, img, skin, hair) {
@@ -374,22 +464,29 @@
       c.save(); c.globalAlpha = b; c.beginPath(); c.ellipse(500, 210, 180 * b, 120 * b, 0, 0, 7); c.fillStyle = '#fff'; c.fill(); c.restore();
       if (b > 0.6) g.goalIcon(d.goal, 500, 210 + Math.sin(t * 8) * 4, ease(clamp(t, 0.35, 0.6)));
     },
-    // 2. The tea comparison
-    function (g, t, d, S, pd, n) {
+    // 2. The daily premium, compared with an everyday expense that fits the amount
+    function (g, t, d, S, pd) {
       g.sky('#FFE3A8', '#FFF6E0'); g.ground('#D9A35B', '#C28A42');
-      var c = g.c, k = ease(clamp(t, 0.05, 0.35));
+      var c = g.c, k = ease(clamp(t, 0.05, 0.35)), item = dailyCompare(pd);
       card(g, 110, lerp(150, 110, k), 500, 210);
       c.globalAlpha = k; c.textAlign = 'center'; c.fillStyle = C.deep; g.font(800, 92, 'd'); c.fillText(inr(pd), 360, lerp(270, 230, k));
       c.fillStyle = C.muted; g.font(600, 32, 'b'); c.fillText(S.perDay, 360, lerp(320, 280, k)); c.globalAlpha = 1;
-      var show = pd <= d.tea ? 1 : Math.min(n, 6);
-      var gap = 120, x0 = 360 - (show - 1) * gap / 2;
-      for (var j = 0; j < show; j++) {
-        var a = ease(clamp(t, 0.35 + j * 0.06, 0.5 + j * 0.06));
-        if (a > 0) g.tea(x0 + j * gap, GY - 70 + (1 - a) * 40, lerp(0.4, 1, a) * (show > 4 ? 0.8 : 1), t);
+      var a = ease(clamp(t, 0.3, 0.55));
+      if (a > 0) {
+        c.save(); c.translate(360, GY - 40 + (1 - a) * 40); c.scale(lerp(0.5, 1, a), lerp(0.5, 1, a));
+        g.item(item ? item.key : 'future', t);
+        c.restore();
       }
-      if (n > 6 && pd > d.tea) { c.fillStyle = C.deep; g.font(800, 40, 'd'); c.textAlign = 'center'; c.fillText('× ' + n, 360, GY - 280); }
-      var e = ease(clamp(t, 0.6, 0.8));
-      if (e > 0) { c.globalAlpha = e; c.fillStyle = C.goldD; g.font(800, 44, 'd'); c.textAlign = 'center'; c.fillText(pd <= d.tea ? '≤ 1 ☕' : '≈ ' + n + ' ' + S.cups, 360, GY - 230); c.globalAlpha = 1; }
+      var e = ease(clamp(t, 0.55, 0.75));
+      if (e > 0) {
+        var label = item ? (d.lang === 'ta' ? item.shortTa : item.shortEn) : (d.lang === 'ta' ? 'குடும்பத்தின் எதிர்காலத்திற்காக' : "for the family's future");
+        c.globalAlpha = e; g.font(800, d.lang === 'ta' ? 30 : 36, 'd');
+        var w = Math.min(620, c.measureText(label).width + 56);
+        g.rr(360 - w / 2, 360, w, 64, 32, '#FFFFFF');
+        c.fillStyle = C.goldD; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(label, 360, 393, 580);
+        c.textBaseline = 'alphabetic'; c.globalAlpha = 1;
+      }
     },
     // 3. Protection
     function (g, t, d, S) {
