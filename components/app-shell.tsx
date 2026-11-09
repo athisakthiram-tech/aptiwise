@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import {
   CalendarDays,
+  Clapperboard,
   LayoutDashboard,
   LogOut,
   Plus,
@@ -27,6 +28,14 @@ const nav = [
     label: 'Follow-ups',
     href: '/follow-ups',
     icon: CalendarDays,
+  },
+  // Static page in public/story, so it is a plain link, not a Next route.
+  {
+    key: 'story',
+    label: 'Story',
+    href: '/story/maker.html',
+    icon: Clapperboard,
+    isStatic: true,
   },
 ];
 
@@ -70,12 +79,14 @@ export function AppShell({
             .filter((item) => item.key !== 'add')
             .map((item) => {
               const Icon = item.icon;
-              return (
-                <Link
-                  key={item.key}
-                  href={item.href}
-                  className={`side-link ${active === item.key ? 'side-link-active' : ''}`}
-                >
+              const className = `side-link ${active === item.key ? 'side-link-active' : ''}`;
+              return item.isStatic ? (
+                <a key={item.key} href={item.href} className={className}>
+                  <Icon className="size-[18px]" />
+                  Policy Story
+                </a>
+              ) : (
+                <Link key={item.key} href={item.href} className={className}>
                   <Icon className="size-[18px]" />
                   {item.label}
                 </Link>
@@ -139,16 +150,18 @@ export function AppShell({
       </div>
       <nav
         aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-slate-200 bg-white px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-slate-200 bg-white px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] pt-2 md:hidden"
       >
         {nav.map((item) => {
           const Icon = item.icon;
-          return (
-            <Link
-              key={item.key}
-              href={item.href}
-              className={`mobile-link ${active === item.key ? 'text-teal-700' : 'text-slate-400'}`}
-            >
+          const className = `mobile-link ${active === item.key ? 'text-teal-700' : 'text-slate-400'}`;
+          return item.isStatic ? (
+            <a key={item.key} href={item.href} className={className}>
+              <Icon className="size-5" />
+              <span>{item.label}</span>
+            </a>
+          ) : (
+            <Link key={item.key} href={item.href} className={className}>
               <Icon className="size-5" />
               <span>{item.label}</span>
             </Link>

@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Check,
   ChevronLeft,
+  Clapperboard,
   Phone,
   Trash2,
   X,
@@ -85,10 +86,22 @@ export default async function LeadDetailsPage({
               <StageBadge stage={stageLabels[lead.stage]} />
             </div>
           </div>
-          <a href={`tel:${lead.phone}`} className="primary-button flex">
-            <Phone className="size-4" />
-            Call
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`/story/maker.html?${new URLSearchParams({
+                name: lead.name,
+                adv: profile?.full_name ?? '',
+              }).toString()}`}
+              className="secondary-button gap-2"
+            >
+              <Clapperboard className="size-4" />
+              Make story
+            </a>
+            <a href={`tel:${lead.phone}`} className="primary-button flex">
+              <Phone className="size-4" />
+              Call
+            </a>
+          </div>
         </div>
         <div className="mt-6 flex flex-wrap gap-2 border-t border-slate-100 pt-5">
           <form action={setLeadStage}>
