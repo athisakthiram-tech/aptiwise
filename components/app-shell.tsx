@@ -33,7 +33,7 @@ const nav = [
   {
     key: 'story',
     label: 'Story',
-    href: '/story/maker.html',
+    href: '/story/maker',
     icon: Clapperboard,
     isStatic: true,
   },
@@ -144,7 +144,7 @@ export function AppShell({
             />
           </div>
         </header>
-        <main className="mx-auto max-w-7xl px-4 pb-28 pt-6 sm:px-7 sm:pt-8 md:pb-10">
+        <main className="mx-auto max-w-7xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 sm:px-7 sm:pt-8 md:pb-10">
           {children}
         </main>
       </div>

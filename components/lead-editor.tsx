@@ -8,7 +8,10 @@ import {
 } from '@/components/ui/native-select';
 import { Textarea } from '@/components/ui/textarea';
 import { leadStages, stageLabels, type Lead } from '@/lib/supabase/types';
-import { LeadOptionalFields } from '@/components/lead-optional-fields';
+import {
+  LeadOptionalFields,
+  MoreDetails,
+} from '@/components/lead-optional-fields';
 import { followUpInputValue, quickFollowUpInput } from '@/lib/formatters';
 
 export function LeadEditor({ lead }: { lead: Lead }) {
@@ -19,6 +22,15 @@ export function LeadEditor({ lead }: { lead: Lead }) {
     LeadActionState & { success?: string },
     FormData
   >(updateLead, {});
+  const hasDetails = Boolean(
+    lead.date_of_birth ||
+      lead.address ||
+      lead.family_size ||
+      lead.occupation ||
+      lead.monthly_income ||
+      lead.previous_lic_policies ||
+      lead.other_policies,
+  );
   const choose = (months: number, days = 0) => {
     setFollowUp(quickFollowUpInput(new Date(), months, days));
   };
@@ -45,6 +57,9 @@ export function LeadEditor({ lead }: { lead: Lead }) {
         <Field label="Phone">
           <input
             name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
             className="native-input"
             required
             minLength={7}
@@ -52,7 +67,6 @@ export function LeadEditor({ lead }: { lead: Lead }) {
             defaultValue={lead.phone}
           />
         </Field>
-        <LeadOptionalFields lead={lead} />
         <Field label="Stage">
           <NativeSelect
             className="w-full"
@@ -107,6 +121,9 @@ export function LeadEditor({ lead }: { lead: Lead }) {
             />
           </Field>
         </div>
+        <MoreDetails open={hasDetails}>
+          <LeadOptionalFields lead={lead} />
+        </MoreDetails>
       </div>
     
       {state.error && (
@@ -125,7 +142,7 @@ export function LeadEditor({ lead }: { lead: Lead }) {
       <div className="mt-5 flex justify-end">
         <button
           disabled={pending}
-          className="primary-button flex disabled:opacity-60"
+          className="primary-button flex w-full disabled:opacity-60 sm:w-auto"
         >
           <Save className="size-4" />
           {pending ? 'Saving…' : 'Save changes'}
@@ -161,7 +178,7 @@ function Quick({
     <button
       type="button"
       onClick={onClick}
-      className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"
+      className="chip-button"
     >
       {children}
     </button>

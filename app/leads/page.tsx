@@ -43,7 +43,7 @@ export default async function LeadsPage() {
       <LeadSearch leads={leads} />
       <Link
         href="/leads/new"
-        className="primary-button fixed bottom-20 right-4 z-30 flex shadow-lg sm:hidden"
+        className="primary-button fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-30 flex rounded-full shadow-lg sm:hidden"
       >
         <Plus className="size-4" />
         Add Lead

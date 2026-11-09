@@ -1,13 +1,15 @@
 import Link from 'next/link';
 import {
+  AlertCircle,
   ArrowRight,
   CalendarClock,
   FileText,
-  Phone,
   Plus,
   Users,
 } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
+import { ContactIcons } from '@/components/contact-actions';
+import { InstallAppCard } from '@/components/pwa';
 import { StageBadge } from '@/components/stage-badge';
 import { requireAdvisor } from '@/lib/auth';
 import { getLeadEntitlement } from '@/lib/entitlements';
@@ -51,6 +53,12 @@ export default async function DashboardPage() {
         new Date(b.next_follow_up!).getTime(),
     )
     .slice(0, 4);
+  const missed = leads.filter(
+    (lead) =>
+      lead.next_follow_up &&
+      new Date(lead.next_follow_up).getTime() < nowTime &&
+      !['CONVERTED', 'NOT_INTERESTED'].includes(lead.stage),
+  ).length;
   const name = profile?.full_name ?? user.email?.split('@')[0] ?? 'Advisor';
   const metrics = [
     {
@@ -106,6 +114,19 @@ export default async function DashboardPage() {
           Add Lead
         </Link>
       </section>
+      <InstallAppCard />
+      {missed ? (
+        <Link
+          href="/follow-ups"
+          className="mb-5 flex min-h-12 items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-800 hover:bg-rose-100"
+        >
+          <AlertCircle className="size-5 shrink-0" />
+          <span className="flex-1">
+            {missed} missed follow-up{missed === 1 ? '' : 's'}. Call them today.
+          </span>
+          <ArrowRight className="size-4 shrink-0" />
+        </Link>
+      ) : null}
       <section
         aria-label="Quick actions"
         className="mb-5 grid grid-cols-2 gap-3 sm:hidden"
@@ -172,35 +193,33 @@ export default async function DashboardPage() {
 }
 function LeadRow({ lead }: { lead: DashboardLead }) {
   return (
-    <Link
-      href={`/leads/${lead.id}`}
-      className="flex items-center gap-3 p-4 hover:bg-slate-50 sm:p-5"
-    >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold">
-        {lead.name
-          .split(/\s+/)
-          .map((x) => x[0])
-          .join('')
-          .slice(0, 2)}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium">{lead.name}</span>
-        <span className="mt-1 block">
-          <StageBadge stage={stageLabels[lead.stage]} />
+    <div className="flex items-center gap-2 p-3 hover:bg-slate-50 sm:gap-3 sm:p-5">
+      <Link
+        href={`/leads/${lead.id}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold">
+          {lead.name
+            .split(/\s+/)
+            .map((x) => x[0])
+            .join('')
+            .slice(0, 2)
+            .toUpperCase()}
         </span>
-      </span>
-      <span className="text-right text-sm font-medium">
-        <span className="block">
-          {lead.next_follow_up
-            ? timeFormatter.format(new Date(lead.next_follow_up))
-            : '—'}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{lead.name}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-2">
+            <StageBadge stage={stageLabels[lead.stage]} />
+            <span className="text-xs font-medium text-slate-600">
+              {lead.next_follow_up
+                ? timeFormatter.format(new Date(lead.next_follow_up))
+                : '—'}
+            </span>
+          </span>
         </span>
-        <span className="mt-1 hidden items-center gap-1 text-xs text-slate-400 sm:flex">
-          <Phone className="size-3" />
-          Call
-        </span>
-      </span>
-    </Link>
+      </Link>
+      <ContactIcons name={lead.name} phone={lead.phone} />
+    </div>
   );
 }
 function Empty() {

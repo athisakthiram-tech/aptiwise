@@ -127,6 +127,7 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+    -webkit-tap-highlight-color: transparent;
   }
   html {
     @apply font-sans;
@@ -145,5 +146,12 @@ body {
   .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.09em] text-teal-700; }
   .field-control { @apply h-11 rounded-xl; }
   .native-input { @apply h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-100 md:text-sm; }
-  .action-icon { @apply flex size-9 items-center justify-center rounded-xl border border-slate-200 text-slate-500 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600; }
+  .action-icon { @apply flex size-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 sm:size-9; }
+  .chip-button { @apply inline-flex min-h-10 items-center rounded-full border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-600 hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600; }
+}
+
+/* Unlayered so it overrides the shadcn utility classes on the element:
+   44px tall and 16px text on phones, so selects are easy to tap and iOS does not zoom in. */
+select[data-slot='native-select'][data-size='default'] {
+  @apply h-11 rounded-xl bg-white text-base md:text-sm;
 }

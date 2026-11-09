@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { ageFromDob, todayInIndia } from '@/lib/lead-details';
 import type { Lead } from '@/lib/supabase/types';
 
@@ -56,6 +57,7 @@ export function LeadOptionalFields({ lead }: { lead?: Lead }) {
 
         <input
           type="number"
+          inputMode="numeric"
           name="family_size"
           min="1"
           max="2147483647"
@@ -86,6 +88,7 @@ export function LeadOptionalFields({ lead }: { lead?: Lead }) {
 
   <input
     type="number"
+    inputMode="decimal"
     name="monthly_income"
     min="0"
     max="999999999999.99"
@@ -126,5 +129,36 @@ export function LeadOptionalFields({ lead }: { lead?: Lead }) {
         />
       </label>
     </>
+  );
+}
+/**
+ * Collapsible "More details" section. Fields inside stay part of the form when closed,
+ * so their values are still saved. Opens by default when the lead already has details.
+ */
+export function MoreDetails({
+  children,
+  open = false,
+}: {
+  children: ReactNode;
+  open?: boolean;
+}) {
+  return (
+    <details
+      open={open}
+      className="group rounded-xl border border-slate-200 bg-slate-50/60 sm:col-span-2"
+    >
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold text-slate-800 [&::-webkit-details-marker]:hidden">
+        <span>
+          More details{' '}
+          <span className="font-normal text-slate-500">
+            (date of birth, family, income, policies)
+          </span>
+        </span>
+        <ChevronDown className="size-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="grid gap-5 border-t border-slate-200 p-4 sm:grid-cols-2">
+        {children}
+      </div>
+    </details>
   );
 }

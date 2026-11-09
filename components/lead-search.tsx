@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
+import { ContactIcons } from '@/components/contact-actions';
 import { StageBadge } from '@/components/stage-badge';
 import { dateTimeFormatter } from '@/lib/formatters';
 import { filterLeads } from '@/lib/lead-search';
@@ -27,7 +28,8 @@ export function LeadSearch({ leads }: { leads: SearchLead[] }) {
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by name or phone"
           aria-controls="lead-search-results"
-          className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none focus:border-teal-600"
+          enterKeyHint="search"
+          className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-base outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-100 md:text-sm"
         />
       </label>
       <p className="sr-only" role="status">
@@ -39,29 +41,44 @@ export function LeadSearch({ leads }: { leads: SearchLead[] }) {
       >
         {results.length ? (
           results.map((lead) => (
-            <Link
+            <div
               key={lead.id}
-              href={`/leads/${lead.id}`}
-              className="flex flex-wrap items-center gap-3 p-4 hover:bg-slate-50 sm:flex-nowrap sm:p-5"
+              className="flex items-center gap-2 p-3 hover:bg-slate-50 sm:gap-3 sm:p-5"
             >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold">
-                {lead.name.slice(0, 2).toUpperCase()}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">
-                  {lead.name}
+              <Link
+                href={`/leads/${lead.id}`}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold">
+                  {lead.name.slice(0, 2).toUpperCase()}
                 </span>
-                <span className="block text-xs text-slate-500">
-                  {lead.phone}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">
+                    {lead.name}
+                  </span>
+                  <span className="block truncate text-xs text-slate-500">
+                    {lead.phone}
+                  </span>
+                  <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                    <StageBadge stage={stageLabels[lead.stage]} />
+                    <span className="text-xs text-slate-500">
+                      {lead.next_follow_up
+                        ? dateTimeFormatter.format(new Date(lead.next_follow_up))
+                        : 'No follow-up'}
+                    </span>
+                  </span>
                 </span>
-              </span>
-              <StageBadge stage={stageLabels[lead.stage]} />
-              <span className="ml-[52px] w-full text-xs text-slate-500 sm:ml-0 sm:w-40 sm:text-right">
-                {lead.next_follow_up
-                  ? dateTimeFormatter.format(new Date(lead.next_follow_up))
-                  : 'No follow-up'}
-              </span>
-            </Link>
+                <span className="hidden sm:block">
+                  <StageBadge stage={stageLabels[lead.stage]} />
+                </span>
+                <span className="hidden w-40 text-right text-xs text-slate-500 sm:block">
+                  {lead.next_follow_up
+                    ? dateTimeFormatter.format(new Date(lead.next_follow_up))
+                    : 'No follow-up'}
+                </span>
+              </Link>
+              <ContactIcons name={lead.name} phone={lead.phone} />
+            </div>
           ))
         ) : (
           <p className="p-8 text-center text-sm text-slate-500">

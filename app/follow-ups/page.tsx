@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Clock, Phone } from 'lucide-react';
+import { AlertCircle, Clock } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
+import { ContactIcons } from '@/components/contact-actions';
 import { StageBadge } from '@/components/stage-badge';
 import { requireAdvisor } from '@/lib/auth';
 import { dateTimeFormatter } from '@/lib/formatters';
@@ -27,8 +28,45 @@ export default async function FollowUpsPage() {
     Lead,
     'id' | 'name' | 'phone' | 'stage' | 'next_follow_up'
   >[];
+  type FollowUpLead = (typeof notificationLeads)[number];
   const leads = notificationLeads.filter(
     (lead) => lead.next_follow_up && new Date(lead.next_follow_up) >= now,
+  );
+  // Missed follow-ups stay visible until the advisor reschedules them or closes the lead.
+  const overdue = notificationLeads.filter(
+    (lead) =>
+      lead.next_follow_up &&
+      new Date(lead.next_follow_up) < now &&
+      !['CONVERTED', 'NOT_INTERESTED'].includes(lead.stage),
+  );
+  const row = (lead: FollowUpLead, late = false) => (
+    <div key={lead.id} className="flex items-center gap-2 p-3 sm:gap-3 sm:p-5">
+      <Link
+        href={`/leads/${lead.id}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold">
+          {lead.name.slice(0, 2).toUpperCase()}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{lead.name}</span>
+          <span
+            className={`mt-0.5 flex items-center gap-1 text-xs font-medium ${late ? 'text-rose-600' : 'text-slate-600'}`}
+          >
+            <Clock className="size-3.5 shrink-0" />
+            {lead.next_follow_up &&
+              dateTimeFormatter.format(new Date(lead.next_follow_up))}
+          </span>
+          <span className="mt-1.5 block sm:hidden">
+            <StageBadge stage={stageLabels[lead.stage]} />
+          </span>
+        </span>
+        <span className="hidden sm:block">
+          <StageBadge stage={stageLabels[lead.stage]} />
+        </span>
+      </Link>
+      <ContactIcons name={lead.name} phone={lead.phone} />
+    </div>
   );
   return (
     <AppShell
@@ -41,49 +79,40 @@ export default async function FollowUpsPage() {
       <div className="mb-6">
         <p className="eyebrow">Stay on track</p>
         <h1 className="mt-1 text-2xl font-semibold text-slate-950">
-          Upcoming follow-ups
+          Follow-ups
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Your scheduled conversations for the next seven days.
+          Missed follow-ups first, then the next seven days.
         </p>
       </div>
-      <div className="surface divide-y divide-slate-100 overflow-hidden">
-        {leads.length ? (
-          leads.map((lead) => (
-            <div
-              key={lead.id}
-              className="flex flex-wrap items-center gap-3 p-4 sm:flex-nowrap sm:p-5"
-            >
-              <span className="flex size-10 items-center justify-center rounded-full bg-slate-100 text-sm font-semibold">
-                {lead.name.slice(0, 2).toUpperCase()}
-              </span>
-              <Link href={`/leads/${lead.id}`} className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold">{lead.name}</span>
-                <span className="block text-xs text-slate-500">
-                  {lead.phone}
-                </span>
-              </Link>
-              <StageBadge stage={stageLabels[lead.stage]} />
-              <span className="flex items-center gap-1 text-sm font-medium">
-                <Clock className="size-4 text-slate-400" />
-                {lead.next_follow_up &&
-                  dateTimeFormatter.format(new Date(lead.next_follow_up))}
-              </span>
-              <a
-                href={`tel:${lead.phone}`}
-                className="action-icon"
-                aria-label={`Call ${lead.name}`}
-              >
-                <Phone className="size-4" />
-              </a>
-            </div>
-          ))
-        ) : (
-          <p className="p-8 text-center text-sm text-slate-500">
-            No follow-ups scheduled for the next seven days.
-          </p>
-        )}
-      </div>
+      {overdue.length ? (
+        <section aria-labelledby="overdue-heading" className="mb-5">
+          <h2
+            id="overdue-heading"
+            className="mb-2 flex items-center gap-2 text-sm font-semibold text-rose-700"
+          >
+            <AlertCircle className="size-4" />
+            Missed ({overdue.length})
+          </h2>
+          <div className="surface divide-y divide-slate-100 overflow-hidden border-rose-200">
+            {overdue.map((lead) => row(lead, true))}
+          </div>
+        </section>
+      ) : null}
+      <section aria-label="Upcoming follow-ups">
+        {overdue.length ? (
+          <h2 className="mb-2 text-sm font-semibold text-slate-700">Upcoming</h2>
+        ) : null}
+        <div className="surface divide-y divide-slate-100 overflow-hidden">
+          {leads.length ? (
+            leads.map((lead) => row(lead))
+          ) : (
+            <p className="p-8 text-center text-sm text-slate-500">
+              No follow-ups scheduled for the next seven days.
+            </p>
+          )}
+        </div>
+      </section>
     </AppShell>
   );
 }
