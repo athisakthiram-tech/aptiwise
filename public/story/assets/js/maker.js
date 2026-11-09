@@ -183,13 +183,17 @@
       videoName = (base ? base + '-' : '') + 'policy-story.' + ext;
       videoFile = new File([videoBlob], videoName, { type: plainType });
       $('dl').href = videoUrl; $('dl').setAttribute('download', videoName);
+      // Invite the advisor to keep following up with this customer in the CRM
+      $('save-lead-name').textContent = d.cust;
+      $('save-lead-link').href = '/leads/new?' + new URLSearchParams({ name: d.cust }).toString();
+      $('save-lead').hidden = false;
       $('out').hidden = false;
       var canShare = !!(navigator.share && navigator.canShare && navigator.canShare({ files: [videoFile] }));
       $('share').hidden = !canShare;
       setStatus('Video ready (' + (videoBlob.size / 1048576).toFixed(1) + ' MB).' +
         (canShare ? ' Tap Share video and choose WhatsApp.' : ' Tap Download video, then send it from your Gallery or Files.'));
     };
-    lock(true); $('out').hidden = true;
+    lock(true); $('out').hidden = true; $('save-lead').hidden = true;
     setStatus('Recording the story, about ' + PolicyStory.TOTAL + ' seconds. Keep this screen open.');
     startPlayback(true);
     recorder.start(500);

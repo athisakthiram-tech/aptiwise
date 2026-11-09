@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowRight,
   CalendarClock,
+  Clapperboard,
   FileText,
   Plus,
   Users,
@@ -127,6 +128,21 @@ export default async function DashboardPage() {
           <ArrowRight className="size-4 shrink-0" />
         </Link>
       ) : null}
+      <a
+        href={`/story/maker?${new URLSearchParams({ adv: profile?.full_name ?? '' }).toString()}`}
+        className="mb-5 flex items-center gap-4 rounded-2xl bg-[#23306B] p-4 text-white shadow-sm hover:bg-[#1C2759] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 sm:p-5"
+      >
+        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#E9A21A] text-[#23306B]">
+          <Clapperboard className="size-6" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold">Make a policy story</span>
+          <span className="mt-0.5 block text-sm text-indigo-100">
+            A 35-second video of your customer&apos;s future, in Tamil or English, ready for WhatsApp.
+          </span>
+        </span>
+        <ArrowRight className="size-5 shrink-0" />
+      </a>
       <section
         aria-label="Quick actions"
         className="mb-5 grid grid-cols-2 gap-3 sm:hidden"

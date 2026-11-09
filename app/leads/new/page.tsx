@@ -7,8 +7,15 @@ import {
   type NotificationLead,
 } from '@/lib/header-notifications';
 
-export default async function AddLeadPage() {
+export default async function AddLeadPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ name?: string | string[] }>;
+}) {
   const { supabase, user, profile } = await requireAdvisor();
+  // Pre-filled from the Story Maker ("Save as a lead"); trimmed and capped like a typed name.
+  const rawName = (await searchParams).name;
+  const defaultName = (Array.isArray(rawName) ? rawName[0] : rawName)?.trim().slice(0, 80) ?? '';
   const { data } = await supabase
     .from('leads')
     .select('id,name,stage,next_follow_up')
@@ -23,7 +30,7 @@ export default async function AddLeadPage() {
       advisorEmail={user.email ?? ''}
       notifications={buildHeaderNotifications(leads)}
     >
-      <LeadForm quotaReached={entitlement.quotaReached} />
+      <LeadForm quotaReached={entitlement.quotaReached} defaultName={defaultName} />
     </AppShell>
   );
 }
