@@ -136,7 +136,7 @@ body {
 
 @layer components {
   .surface { @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.025)]; }
-  .brand-mark { @apply flex size-9 items-center justify-center rounded-xl bg-teal-700 font-bold text-white shadow-sm; }
+  .brand-mark { @apply flex size-9 items-center justify-center rounded-[22%] bg-teal-700 text-white shadow-sm; }
   .side-link { @apply flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900; }
   .side-link-active { @apply bg-teal-50 text-teal-800 hover:bg-teal-50 hover:text-teal-800; }
   .mobile-link { @apply flex min-h-12 flex-col items-center justify-center gap-1 text-[10px] font-medium; }

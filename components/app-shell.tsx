@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { logout } from '@/app/actions/auth';
 import { HeaderMenus } from '@/components/header-menus';
 import type { HeaderNotification } from '@/lib/header-notifications';
+import { BrandMark } from '@/components/brand-mark';
 
 const nav = [
   {
@@ -69,7 +70,7 @@ export function AppShell({
           className="mb-9 flex items-center gap-3 px-2"
           aria-label="AptiWise dashboard"
         >
-          <span className="brand-mark">A</span>
+          <BrandMark />
           <span className="text-lg font-semibold tracking-[-0.03em] text-slate-950">
             AptiWise
           </span>
@@ -122,7 +123,7 @@ export function AppShell({
       <div className="md:pl-64">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200/80 bg-white/95 px-4 backdrop-blur sm:px-7">
           <div className="flex items-center gap-3 md:hidden">
-            <span className="brand-mark size-8 text-sm">A</span>
+            <BrandMark className="size-8" />
             <span className="font-semibold text-slate-950">AptiWise</span>
           </div>
           <h2 className="hidden text-sm font-semibold text-slate-900 md:block">

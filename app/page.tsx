@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight, CalendarCheck, FileText, History, ShieldCheck, Users } from 'lucide-react';
 import { StoryDemo } from '@/components/story-demo';
 import { siteDescription, siteName, siteUrl } from '@/lib/site';
+import { BrandMark } from '@/components/brand-mark';
 
 export const metadata: Metadata = {
   title: 'Insurance Follow-Up App for Advisors',
@@ -45,7 +46,7 @@ export default function PublicHomePage() {
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
     <header className="border-b border-slate-200/80 bg-white">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-7">
-        <Link href="/" className="flex items-center gap-3" aria-label="AptiWise homepage"><span className="brand-mark">A</span><span className="text-lg font-semibold tracking-[-0.03em] text-slate-950">AptiWise</span></Link>
+        <Link href="/" className="flex items-center gap-3" aria-label="AptiWise homepage"><BrandMark /><span className="text-lg font-semibold tracking-[-0.03em] text-slate-950">AptiWise</span></Link>
         <nav aria-label="Account navigation" className="flex items-center gap-2"><Link href="/login" className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:inline-flex">Log in</Link><Link href="/signup" className="primary-button flex">Create account</Link></nav>
       </div>
     </header>

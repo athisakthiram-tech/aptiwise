@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
+import { BrandMark } from '@/components/brand-mark';
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -90,9 +91,7 @@ export function InstallAppCard() {
       aria-label="Install AptiWise"
       className="surface mb-5 flex items-start gap-3 border-teal-200 bg-teal-50/60 p-4"
     >
-      <span className="brand-mark shrink-0" aria-hidden="true">
-        A
-      </span>
+      <BrandMark className="shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-950">
           Add AptiWise to your home screen

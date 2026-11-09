@@ -36,7 +36,9 @@ a { color: inherit; }
 .nav { padding-block: 16px; }
 .nav .container { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .logo { font-family: var(--display); font-weight: 800; font-size: 24px; text-decoration: none; letter-spacing: -.01em; }
-.logo span { color: var(--accent); }
+.logo { display: inline-flex; align-items: center; gap: 10px; }
+.logo-mark { width: 36px; height: 36px; flex-shrink: 0; }
+.logo b { color: var(--leaf); font-weight: 800; }
 .nav-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 
 /* buttons */
