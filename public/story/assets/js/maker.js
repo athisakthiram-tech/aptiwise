@@ -25,16 +25,16 @@
   function data() {
     return {
       cust: $('cust').value, ben: $('ben').value, goal: goal(), sa: $('sa').value, monthly: $('monthly').value,
-      years: $('years').value, tea: $('tea').value, plan: $('plan').value, closing: $('closing').value,
+      years: $('years').value, plan: $('plan').value, closing: $('closing').value,
       adv: $('adv').value, phone: $('phone').value, lang: lang,
       photo: media.photo, benPhoto: media.benPhoto, quote: media.quote
     };
   }
 
   function updateDaily() {
-    var m = +$('monthly').value || 0, tea = Math.max(1, +$('tea').value || 15), pd = m * 12 / 365, n = Math.max(1, Math.round(pd / tea));
+    var m = +$('monthly').value || 0, pd = m * 12 / 365, item = PolicyStory.dailyCompare(pd);
     $('perday').textContent = inr(pd);
-    $('perday-note').textContent = pd <= tea ? 'a day, less than one cup of tea' : n === 1 ? 'a day, about one cup of tea' : 'a day, about ' + n + ' cups of tea';
+    $('perday-note').textContent = 'a day, ' + (item ? item.shortEn : "a small amount for the family's future");
   }
 
   function updateGoalFields() {
