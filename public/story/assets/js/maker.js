@@ -5,7 +5,7 @@
   var story = new PolicyStory($('cv'));
   var inr = PolicyStory.inr;
   var lang = 'en';
-  var media = { photo: null, benPhoto: null, quote: null };
+  var media = { photo: null, benPhoto: null, quote: null, advPhoto: null };
   var yearsTouched = false;
   var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 
@@ -20,7 +20,8 @@
     if (qs.get('adv') && !$('adv').value) { $('adv').value = qs.get('adv').slice(0, 60); store('aw-story-adv', $('adv').value); }
   } catch (e) { /* ignore bad query strings */ }
 
-  function goal() { var r = document.querySelector('input[name=goal]:checked'); return r ? r.value : 'edu'; }
+  function radio(name, def) { var r = document.querySelector('input[name=' + name + ']:checked'); return r ? r.value : def; }
+  function goal() { return radio('goal', 'edu'); }
 
   /* ---------- usage tracking (no customer details: only the action and story settings) ---------- */
   function track(event) {
@@ -46,7 +47,8 @@
       cust: $('cust').value, ben: $('ben').value, goal: goal(), sa: $('sa').value, monthly: $('monthly').value,
       years: $('years').value, plan: $('plan').value, closing: $('closing').value,
       adv: $('adv').value, phone: $('phone').value, lang: lang,
-      photo: media.photo, benPhoto: media.benPhoto, quote: media.quote
+      custG: radio('custG', 'm'), spouse: radio('spouse', 'on'), kidG: radio('kidG', 'girl'), kids: radio('kids', '1'),
+      photo: media.photo, benPhoto: media.benPhoto, quote: media.quote, advPhoto: media.advPhoto
     };
   }
 
@@ -60,13 +62,20 @@
     var g = goal(), child = g === 'edu' || g === 'marriage';
     $('ben-wrap').hidden = !child; $('benphoto-wrap').hidden = !(child || g === 'family');
     $('benphoto-wrap').firstChild.textContent = 'Child photo';
+    $('kids-wrap').hidden = g === 'retire';
+    $('sp-label').textContent = radio('custG', 'm') === 'f' ? 'Show her husband' : 'Show his wife';
     if (!yearsTouched) $('years').value = PolicyStory.GOAL_YEARS[g];
   }
 
   function refresh() { updateDaily(); story.set(data()); }
 
   $('form').addEventListener('input', function (e) { if (e.target.id === 'years') yearsTouched = true; refresh(); });
-  $('form').addEventListener('change', function (e) { if (e.target.name === 'goal') { updateGoalFields(); story.seek(5 * 1.6); } refresh(); });
+  $('form').addEventListener('change', function (e) {
+    if (e.target.name === 'goal') { updateGoalFields(); story.seek(story.sceneStart(5) + 3); }
+    else if (e.target.name === 'custG') updateGoalFields();
+    else if (e.target.name === 'spouse' || e.target.name === 'kidG' || e.target.name === 'kids') story.seek(3);
+    refresh();
+  });
   $('form').addEventListener('submit', function (e) { e.preventDefault(); });
 
   function setLang(l) { lang = l; $('lang-en').setAttribute('aria-pressed', l === 'en'); $('lang-ta').setAttribute('aria-pressed', l === 'ta'); refresh(); }
@@ -225,6 +234,29 @@
   }
   bindImage('photo', 'photo'); bindImage('benPhoto', 'benPhoto');
 
+  /* The advisor's photo for the last scene: made small and kept on this phone */
+  function smallPhoto(im) {
+    var s = Math.min(1, 320 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+    c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.85);
+  }
+  function useAdvPhoto(url) {
+    var im = new Image();
+    im.onload = function () { media.advPhoto = im; refresh(); };
+    im.src = url;
+  }
+  (function () { var saved = store('aw-story-advphoto'); if (saved) { useAdvPhoto(saved); $('advphoto-msg').textContent = 'Your saved photo is used. Choose another to change it.'; } })();
+  $('advPhoto').addEventListener('change', function () {
+    var f = $('advPhoto').files[0];
+    if (!f) return;
+    readImage(f).then(function (im) {
+      var url = smallPhoto(im);
+      store('aw-story-advphoto', url); useAdvPhoto(url); story.seek(story.sceneStart(6) + 2);
+      $('advphoto-msg').textContent = 'Photo saved on this phone. It appears in the last scene.';
+    }).catch(function () { setStatus('That photo could not be opened. Try a JPG or PNG.', true); });
+  });
+
   function loadScript(src) {
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   }
@@ -282,11 +314,24 @@
     catch (e) { lock(false); setStatus('Video recording could not start in this browser.', true); return; }
     recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     recorder.onstop = function () {
-      track('video_made');
-      lock(false);
       // Plain type without codec details: Android's share target rejects 'video/mp4;codecs=...'
       var plainType = (mime || 'video/webm').split(';')[0];
-      videoBlob = new Blob(chunks, { type: plainType });
+      var recorded = new Blob(chunks, { type: plainType });
+      setStatus('Finishing the video...');
+      // Phones record MP4 in ~3 second pieces with a 0-second length in the header, so galleries and
+      // WhatsApp play only the first 3-4 seconds. Rewrite it as one normal MP4 with its real length.
+      var fixed = ext === 'mp4' && window.AptiMp4 && recorded.arrayBuffer
+        ? recorded.arrayBuffer().then(function (buf) {
+            var out = window.AptiMp4.fixMp4(buf);
+            return out ? new Blob([out], { type: plainType }) : recorded;
+          }).catch(function () { return recorded; })
+        : Promise.resolve(recorded);
+      fixed.then(function (blob) { finishVideo(blob, plainType); });
+    };
+    function finishVideo(blob, plainType) {
+      track('video_made');
+      lock(false);
+      videoBlob = blob;
       if (videoUrl) URL.revokeObjectURL(videoUrl);
       videoUrl = URL.createObjectURL(videoBlob);
       var d = PolicyStory.normalize(data());
@@ -304,7 +349,7 @@
       $('share').hidden = !canShare;
       setStatus('Video ready (' + (videoBlob.size / 1048576).toFixed(1) + ' MB).' +
         (canShare ? ' Tap Share video and choose WhatsApp.' : ' Tap Download video, then send it from your Gallery or Files.'));
-    };
+    }
     lock(true); $('out').hidden = true; $('save-lead').hidden = true;
     setStatus('Recording the story, about ' + Math.round(story.total) + ' seconds. Keep this screen open.');
     story.restart(); fadeStarted = false;
