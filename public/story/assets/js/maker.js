@@ -282,11 +282,24 @@
     catch (e) { lock(false); setStatus('Video recording could not start in this browser.', true); return; }
     recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     recorder.onstop = function () {
-      track('video_made');
-      lock(false);
       // Plain type without codec details: Android's share target rejects 'video/mp4;codecs=...'
       var plainType = (mime || 'video/webm').split(';')[0];
-      videoBlob = new Blob(chunks, { type: plainType });
+      var recorded = new Blob(chunks, { type: plainType });
+      setStatus('Finishing the video...');
+      // Phones record MP4 in ~3 second pieces with a 0-second length in the header, so galleries and
+      // WhatsApp play only the first 3-4 seconds. Rewrite it as one normal MP4 with its real length.
+      var fixed = ext === 'mp4' && window.AptiMp4 && recorded.arrayBuffer
+        ? recorded.arrayBuffer().then(function (buf) {
+            var out = window.AptiMp4.fixMp4(buf);
+            return out ? new Blob([out], { type: plainType }) : recorded;
+          }).catch(function () { return recorded; })
+        : Promise.resolve(recorded);
+      fixed.then(function (blob) { finishVideo(blob, plainType); });
+    };
+    function finishVideo(blob, plainType) {
+      track('video_made');
+      lock(false);
+      videoBlob = blob;
       if (videoUrl) URL.revokeObjectURL(videoUrl);
       videoUrl = URL.createObjectURL(videoBlob);
       var d = PolicyStory.normalize(data());
@@ -304,7 +317,7 @@
       $('share').hidden = !canShare;
       setStatus('Video ready (' + (videoBlob.size / 1048576).toFixed(1) + ' MB).' +
         (canShare ? ' Tap Share video and choose WhatsApp.' : ' Tap Download video, then send it from your Gallery or Files.'));
-    };
+    }
     lock(true); $('out').hidden = true; $('save-lead').hidden = true;
     setStatus('Recording the story, about ' + Math.round(story.total) + ' seconds. Keep this screen open.');
     story.restart(); fadeStarted = false;
