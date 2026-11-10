@@ -55,6 +55,44 @@
       </div>
 
       <fieldset>
+        <legend>Family in the story</legend>
+        <div class="full">
+          <p class="label-cap" id="cg-label">Customer is</p>
+          <div class="goal-pick" role="radiogroup" aria-labelledby="cg-label">
+            <input type="radio" name="custG" id="cg-m" value="m" checked><label for="cg-m">Man</label>
+            <input type="radio" name="custG" id="cg-f" value="f"><label for="cg-f">Woman</label>
+          </div>
+        </div>
+        <div class="full">
+          <p class="label-cap" id="sp-label">Show his wife</p>
+          <div class="goal-pick" role="radiogroup" aria-labelledby="sp-label">
+            <input type="radio" name="spouse" id="sp-on" value="on" checked><label for="sp-on">Yes</label>
+            <input type="radio" name="spouse" id="sp-off" value="off"><label for="sp-off">No</label>
+          </div>
+        </div>
+        <div class="full" id="kids-wrap">
+          <p class="label-cap" id="kg-label">Child</p>
+          <div class="goal-pick" role="radiogroup" aria-labelledby="kg-label">
+            <input type="radio" name="kidG" id="kg-girl" value="girl" checked><label for="kg-girl">Daughter</label>
+            <input type="radio" name="kidG" id="kg-boy" value="boy"><label for="kg-boy">Son</label>
+          </div>
+          <p class="label-cap" id="kn-label" style="margin-top:12px">Children</p>
+          <div class="goal-pick" role="radiogroup" aria-labelledby="kn-label">
+            <input type="radio" name="kids" id="kn-1" value="1" checked><label for="kn-1">1 child</label>
+            <input type="radio" name="kids" id="kn-2" value="2"><label for="kn-2">2 children</label>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Your details (shown at the end of the video)</legend>
+        <label>Your name<input id="adv" placeholder="Your name" autocomplete="name"></label>
+        <label>Your phone<input id="phone" inputmode="tel" placeholder="98xxxxxxxx" autocomplete="tel"></label>
+        <label class="full">Your photo<input id="advPhoto" type="file" accept="image/*"></label>
+        <p class="hint full" id="advphoto-msg">Customers see your photo, name and phone with a "Call or WhatsApp today" button. Saved on this phone.</p>
+      </fieldset>
+
+      <fieldset>
         <legend>Music</legend>
         <label class="full">Background music<select id="music">
           <option value="gentle">Gentle veena (original, free to share)</option>
@@ -91,11 +129,6 @@
           <label>Customer photo<input id="photo" type="file" accept="image/*"></label>
           <label id="benphoto-wrap">Child photo<input id="benPhoto" type="file" accept="image/*"></label>
           <label class="full">Closing line<input id="closing" maxlength="80" placeholder="Plan your future today."></label>
-        </fieldset>
-        <fieldset>
-          <legend style="margin-top:16px">Your details (saved on this phone)</legend>
-          <label>Advisor name<input id="adv" placeholder="Your name"></label>
-          <label>Phone<input id="phone" inputmode="tel" placeholder="98xxxxxxxx"></label>
         </fieldset>
       </details>
     </form>
