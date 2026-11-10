@@ -22,6 +22,25 @@
 
   function goal() { var r = document.querySelector('input[name=goal]:checked'); return r ? r.value : 'edu'; }
 
+  /* ---------- usage tracking (no customer details: only the action and story settings) ---------- */
+  function track(event) {
+    try {
+      fetch('/api/story/event', {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event: event,
+          goal: goal(),
+          lang: lang,
+          voice: $('voice') ? $('voice').value : 'off',
+          music: $('music') ? $('music').value : 'off'
+        })
+      }).catch(function () { /* offline or static hosting: ignore */ });
+    } catch (e) { /* never block the story */ }
+  }
+
   function data() {
     return {
       cust: $('cust').value, ben: $('ben').value, goal: goal(), sa: $('sa').value, monthly: $('monthly').value,
@@ -158,7 +177,7 @@
   }
   function lang_() { return lang; }
 
-  var busy = false;
+  var busy = false, playCounted = false;
   function startPlayback(fromStart, then) {
     if (busy) return;
     if (music) music.unlock(); // inside the tap, so the phone allows sound
@@ -166,7 +185,10 @@
     prepareVoice().then(function (ok) {
       busy = false; $('play').disabled = false; $('restart').disabled = false;
       if (!ok) { if (then) then(false); return; }
+      // Count a play once per run: the first play, "Start over", or a replay after the end (not pause/resume).
+      var newRun = fromStart || !playCounted || story.T >= story.total - 0.01;
       if (fromStart) story.restart(); else story.play();
+      if (newRun) { playCounted = true; track('played'); }
       fadeStarted = false;
       if (music) music.start(story.T);
       $('play').textContent = 'Pause';
@@ -260,6 +282,7 @@
     catch (e) { lock(false); setStatus('Video recording could not start in this browser.', true); return; }
     recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
     recorder.onstop = function () {
+      track('video_made');
       lock(false);
       // Plain type without codec details: Android's share target rejects 'video/mp4;codecs=...'
       var plainType = (mime || 'video/webm').split(';')[0];
@@ -290,11 +313,12 @@
     recorder.start(500);
   };
 
+  $('dl').addEventListener('click', function () { track('downloaded'); });
   $('share').onclick = function () {
     if (!videoFile) return;
     // Share only the file (no title or text): the most widely accepted form on Android.
     navigator.share({ files: [videoFile] })
-      .then(function () { setStatus('Shared.'); })
+      .then(function () { track('shared'); setStatus('Shared.'); })
       .catch(function (e) {
         if (e && e.name === 'AbortError') return; // the advisor closed the share menu
         setStatus('Sharing did not open on this phone (' + ((e && (e.name || e.message)) || 'error') +

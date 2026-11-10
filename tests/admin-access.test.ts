@@ -38,5 +38,5 @@ test('page authorizes before privileged client and disables caching', () => {
   assert.match(page, /if \(!\(await isOwner\(session.auth\)\)\) notFound\(\)/);
   assert.match(page, /force-dynamic/);
   assert.match(page, /force-no-store/);
-  assert.match(page, /revalidate = 0/);
+  assert.match(page, /fetchCache = 'force-no-store'/);
 });
