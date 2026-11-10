@@ -7,18 +7,7 @@
   --band: #E8EBF6;
   --display: 'Baloo Thambi 2', 'Trebuchet MS', system-ui, sans-serif;
   --body: 'Hind Madurai', 'Segoe UI', system-ui, sans-serif;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #10132A; --panel: #1A1F3F; --ink: #ECEEFA; --muted: #A3A8C9; --line: #2D3360;
-    --accent: #F2B33D; --accent-ink: #2A1A00; --deep: #8E9CF0; --on-deep: #10132A; --leaf: #5CC28A; --field: #141834;
-    --band: #161A38; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #10132A; --panel: #1A1F3F; --ink: #ECEEFA; --muted: #A3A8C9; --line: #2D3360;
-  --accent: #F2B33D; --accent-ink: #2A1A00; --deep: #8E9CF0; --on-deep: #10132A; --leaf: #5CC28A; --field: #141834;
-  --band: #161A38; color-scheme: dark;
+  color-scheme: light; /* always light: easier to read for agents, even when the phone is in dark mode */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
