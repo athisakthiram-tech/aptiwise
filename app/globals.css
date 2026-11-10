@@ -53,6 +53,7 @@ body {
 }
 
 :root {
+  color-scheme: only light;
   --background: oklch(0.98 0.006 210);
   --foreground: oklch(0.22 0.02 235);
   --card: oklch(1 0 0);
