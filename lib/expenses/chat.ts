@@ -5,6 +5,7 @@
 import { CATEGORIES, type Category, type EntryKind } from './categories.ts';
 import { parseMessage, periodRange, round2, type Intent, type ParsedItem, type Payment, type Period } from './parse.ts';
 import type { ReadBill } from './gemini.ts';
+import { safeToSpend } from './insights.ts';
 
 export type SavedEntry = { id: string; item: string; amount: number; kind: EntryKind; category: Category; spent_on: string };
 export type SavedBill = { id: string; merchant: string | null; bill_date: string; total: number | null; payment: Payment | null; source: 'text' | 'photo' | 'sms'; entries: SavedEntry[] };
@@ -14,9 +15,11 @@ export type Store = {
   saveBill(bill: Omit<SavedBill, 'id' | 'entries'>, items: ParsedItem[]): Promise<SavedBill>;
   deleteLastBill(): Promise<SavedBill | null>;
   entriesBetween(from: string, to: string): Promise<Pick<SavedEntry, 'amount' | 'kind' | 'category'>[]>;
+  getBudget?(): Promise<number | null>;
+  setBudget?(amount: number | null): Promise<void>;
 };
 export type Reader = (input: { image?: { base64: string; mime: string }; text?: string }) => Promise<ReadBill>;
-export type Reply = { text: string; bill?: SavedBill; summary?: Summary; removedBillId?: string };
+export type Reply = { text: string; bill?: SavedBill; summary?: Summary; removedBillId?: string; budgetChanged?: boolean };
 
 export function inr(n: number) {
   const v = round2(n);
@@ -31,6 +34,7 @@ export const HELP = [
   '• salary 45000 credited (money received)',
   '• paste a whole bill or a bank/UPI SMS, or tap 📷 to send a bill photo',
   'Ask: "today", "this month", "food this month", "last month". Type "undo" to remove the last one.',
+  'Set a monthly budget: "budget 20000". I will tell you how much is safe to spend each day.',
 ].join('\n');
 
 export function summarize(rows: Pick<SavedEntry, 'amount' | 'kind' | 'category'>[], period: Period, category: Category | null, now: Date): Summary {
@@ -100,6 +104,25 @@ export async function respond(
     if (!removed) return { text: 'There is nothing to undo.' };
     const total = removed.entries.reduce((s, e) => s + e.amount, 0);
     return { text: `Removed ${removed.entries.length > 1 ? `${removed.entries.length} items` : removed.entries[0]?.item || 'the last entry'} (${inr(total)}).`, removedBillId: removed.id };
+  }
+  if (intent.type === 'budget') {
+    const { from, to } = periodRange('month', now);
+    const spent = (await deps.store.entriesBetween(from, to)).filter((e) => e.kind === 'expense').reduce((s, e) => s + Number(e.amount), 0);
+    const left = (b: number) => {
+      const s = safeToSpend(b, spent, now);
+      return s.left && s.left > 0
+        ? `You have ${inr(s.left)} left: about ${inr(s.perDay || 0)} a day for the next ${s.daysLeft} day${s.daysLeft > 1 ? 's' : ''}.`
+        : `You have already spent ${inr(spent)}, which is over this budget.`;
+    };
+    if (intent.amount === null) {
+      const b = deps.store.getBudget ? await deps.store.getBudget() : null;
+      return { text: b ? `Your monthly budget is ${inr(b)}. ${left(b)}` : 'No monthly budget yet. Type "budget 20000" to set one.' };
+    }
+    if (!deps.store.setBudget) return { text: 'Budgets are not available right now.' };
+    if (intent.amount === 0) { await deps.store.setBudget(null); return { text: 'Monthly budget removed.', budgetChanged: true }; }
+    if (!(intent.amount >= 100 && intent.amount < 100_000_000)) return { text: 'Enter a budget of at least ₹100, like "budget 20000".' };
+    await deps.store.setBudget(intent.amount);
+    return { text: `Monthly budget set to ${inr(intent.amount)}. ${left(intent.amount)}`, budgetChanged: true };
   }
   if (intent.type === 'summary') {
     const { from, to } = periodRange(intent.period, now);

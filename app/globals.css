@@ -156,3 +156,22 @@ body {
 select[data-slot='native-select'][data-size='default'] {
   @apply h-11 rounded-xl bg-white text-base md:text-sm;
 }
+
+/* Expense chat: small, quick animations that reward each save. Turned off for people who prefer less motion. */
+@keyframes msg-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes saved-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); } }
+@keyframes ring-fill { from { stroke-dashoffset: var(--ring-len); } }
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0); opacity: 1; }
+  100% { transform: translate3d(var(--dx), 105vh, 0) rotate(720deg); opacity: .9; }
+}
+@keyframes flame { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.12) rotate(3deg); } }
+.msg-in { animation: msg-in .28s cubic-bezier(.2, .8, .2, 1) both; }
+.saved-pop { animation: saved-pop .45s cubic-bezier(.2, .8, .2, 1) both; }
+.ring-fill { animation: ring-fill .9s cubic-bezier(.2, .8, .2, 1) both; }
+.flame { display: inline-block; animation: flame 1.6s ease-in-out infinite; }
+.confetti-piece { position: fixed; top: 0; width: 9px; height: 14px; border-radius: 2px; animation: confetti-fall 1.8s cubic-bezier(.25, .6, .4, 1) forwards; pointer-events: none; z-index: 60; }
+@media (prefers-reduced-motion: reduce) {
+  .msg-in, .saved-pop, .ring-fill, .flame, .confetti-piece { animation: none; }
+  .confetti-piece { display: none; }
+}
