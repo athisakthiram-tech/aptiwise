@@ -8,6 +8,7 @@ import {
   Search,
   Settings,
   Users,
+  Wallet,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { logout } from '@/app/actions/auth';
@@ -95,6 +96,10 @@ export function AppShell({
             })}
         </nav>
         <div className="mt-auto border-t border-slate-100 pt-4">
+          <Link href="/expenses" className="side-link">
+            <Wallet className="size-[18px]" />
+            My expenses
+          </Link>
           <Link href="#" className="side-link">
             <Settings className="size-[18px]" />
             Settings

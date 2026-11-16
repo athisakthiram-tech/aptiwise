@@ -177,7 +177,7 @@
       story.setDurations(null);
       setStatus('');
       if (e.code === 'login_required' || e.code === 401) {
-        showVoiceMsg('Voice-over is free for AptiWise members.', { href: '/login', label: 'Log in or create a free account' });
+        showVoiceMsg('Voice-over is free for AptiWise members.', { href: '/login?next=/dashboard', label: 'Log in or create a free account' });
       } else {
         showVoiceMsg((e.message || 'Voice-over failed.') + ' You can choose No voice and continue.', null, true);
       }

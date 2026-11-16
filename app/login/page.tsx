@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { afterLogin, AGENT_HOME, LAST_APP_COOKIE, safeNext } from '@/lib/app-routing';
 import { AuthForm } from '@/components/auth-form';
 import { createClient } from '@/lib/supabase/server';
 import { BrandMark } from '@/components/brand-mark';
@@ -12,14 +14,16 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string; error?: string }>;
+  searchParams: Promise<{ reset?: string; error?: string; next?: string }>;
 }) {
   const params = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (user) redirect('/dashboard');
+  const next = safeNext(params.next);
+  if (user) redirect(afterLogin(next, (await cookies()).get(LAST_APP_COOKIE)?.value));
+  const agent = next === AGENT_HOME;
   const notice =
     params.reset === 'success'
       ? 'Password updated. Sign in with your new password.'
@@ -38,10 +42,10 @@ export default async function LoginPage({
           <span className="text-xl font-semibold text-slate-950">AptiWise</span>
         </div>
         <h1 className="text-2xl font-semibold text-slate-950">
-          Your advisor workspace
+          {agent ? 'Your advisor workspace' : 'Welcome back'}
         </h1>
         <p className="mt-2 text-sm text-slate-500">
-          Securely manage your leads and follow-ups.
+          {agent ? 'Securely manage your leads and follow-ups.' : 'Log in to your expense chat and insurance tools.'}
         </p>
         {errorNotice ? (
           <p
@@ -51,7 +55,7 @@ export default async function LoginPage({
             {errorNotice}
           </p>
         ) : null}
-        <AuthForm notice={notice} />
+        <AuthForm notice={notice} next={next} />
         <p className="mt-6 text-center text-xs text-slate-400">
           Your account data is private to you.
         </p>

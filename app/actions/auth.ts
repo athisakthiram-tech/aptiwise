@@ -1,6 +1,8 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { afterLogin, LAST_APP_COOKIE } from '@/lib/app-routing';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { siteUrl } from '@/lib/site';
@@ -57,7 +59,7 @@ export async function login(
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: loginError(error.code) };
-  redirect('/dashboard');
+  redirect(afterLogin(formData.get('next'), (await cookies()).get(LAST_APP_COOKIE)?.value));
 }
 
 export async function signup(
@@ -74,13 +76,14 @@ export async function signup(
       error:
         'Enter your full name, a valid email, and a password of at least 8 characters.',
     };
+  const destination = afterLogin(formData.get('next'), (await cookies()).get(LAST_APP_COOKIE)?.value);
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email: parsed.data.email,
     password: parsed.data.password,
     options: {
       data: { full_name: parsed.data.fullName },
-      emailRedirectTo: new URL('/auth/confirm', siteUrl).toString(),
+      emailRedirectTo: new URL(`/auth/confirm?next=${destination}`, siteUrl).toString(),
     },
   });
   if (error) {
@@ -92,7 +95,7 @@ export async function signup(
       error: 'Account creation is temporarily unavailable. Please try again.',
     };
   }
-  if (data.session) redirect('/dashboard');
+  if (data.session) redirect(destination);
   return {
     signupComplete: true,
     submittedEmail: parsed.data.email,
