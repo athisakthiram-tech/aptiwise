@@ -9,11 +9,24 @@ export async function requireAdvisor() {
     data: { user },
     error,
   } = await supabase.auth.getUser();
-  if (error || !user) redirect('/login');
+  if (error || !user) redirect('/login?next=/dashboard');
   const metadataName = user.user_metadata?.full_name;
   const profile =
     typeof metadataName === 'string' && metadataName.trim()
       ? { id: user.id, full_name: metadataName.trim() }
       : null;
   return { supabase, user, profile };
+}
+
+/** Any logged-in user (the expense tracker). */
+export async function requireUser(next: '/expenses' | '/dashboard' = '/expenses') {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error || !user) redirect(`/login?next=${next}`);
+  const metadataName = user.user_metadata?.full_name;
+  const name = typeof metadataName === 'string' ? metadataName.trim() : '';
+  return { supabase, user, name };
 }

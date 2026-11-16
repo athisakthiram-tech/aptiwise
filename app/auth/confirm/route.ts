@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { siteUrl } from '@/lib/site';
 
-const allowedDestinations = new Set(['/dashboard', '/reset-password']);
+const allowedDestinations = new Set(['/dashboard', '/expenses', '/reset-password']);
 const allowedOtpTypes = new Set<EmailOtpType>([
   'email',
   'email_change',
@@ -46,7 +46,7 @@ const fragmentBridge = `<!doctype html>
               response.ok && flowType === 'recovery'
                 ? '/reset-password'
                 : response.ok
-                  ? '/dashboard'
+                  ? (['/dashboard', '/expenses'].includes(new URLSearchParams(window.location.search).get('next')) ? new URLSearchParams(window.location.search).get('next') : '/expenses')
                   : '/login?error=confirmation',
             );
           })
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
       ? requestedNext
       : type === 'recovery'
         ? '/reset-password'
-        : '/dashboard';
+        : '/expenses';
   const supabase = await createClient();
 
   if (code) {

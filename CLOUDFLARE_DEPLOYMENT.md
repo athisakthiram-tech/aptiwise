@@ -56,3 +56,20 @@ One-time setup:
 4. Top up credits from **Settings → Billing → Add Credits** when the free credits run low.
 
 Without the secret the endpoint answers `503 not_configured` and the Story Maker shows "Voice-over is not set up yet"; story videos without voice keep working.
+
+## Expense chat bill photos (Google Gemini)
+
+The expense chat at `/expenses` reads typed messages, pasted bills and bank/UPI SMS with free rules on the server (no AI, no cost). Bill **photos**, and messy text the rules cannot read, go to Google Gemini (`gemini-2.5-flash` by default) through `POST /api/expenses/chat`. Only the extracted items are saved; photos are never stored. Each user can send up to 40 bill photos a day.
+
+One-time setup:
+
+1. Open https://aistudio.google.com/apikey with a Google account and click **Create API key** (the free tier needs no card).
+2. Store it as a Worker secret (never in git):
+
+   ```bash
+   npx wrangler secret put GEMINI_API_KEY
+   ```
+
+3. Optional: set `GEMINI_MODEL` to use a different Gemini model.
+
+Without the secret, typed and pasted entries keep working and a bill photo gets the reply "Reading bill photos is not set up yet".

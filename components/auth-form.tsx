@@ -13,9 +13,11 @@ import { PasswordField } from '@/components/password-field';
 export function AuthForm({
   initialMode = 'login',
   notice,
+  next,
 }: {
   initialMode?: 'login' | 'signup';
   notice?: string;
+  next?: string | null;
 }) {
   const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
   const [loginState, loginAction, loginPending] = useActionState<
@@ -73,6 +75,7 @@ export function AuthForm({
         action={mode === 'login' ? loginAction : signupAction}
         className="mt-6 space-y-5"
       >
+        {next ? <input type="hidden" name="next" value={next} /> : null}
         {mode === 'signup' ? (
           <label className="block">
             <span className="mb-2 block text-sm font-medium text-slate-700">
