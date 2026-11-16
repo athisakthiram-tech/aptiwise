@@ -3,7 +3,8 @@ import { ExpenseChat, type ChatMessage } from '@/components/expense-chat';
 import { requireUser } from '@/lib/auth';
 import { summarize, type Summary } from '@/lib/expenses/chat';
 import { istDate, periodRange } from '@/lib/expenses/parse';
-import { loadBills, supabaseStore } from '@/lib/expenses/store';
+import { buildStats, readBudget } from '@/lib/expenses/insights';
+import { loadBills, loadHabitData, supabaseStore } from '@/lib/expenses/store';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -38,7 +39,9 @@ export default async function ExpensesPage() {
     };
   });
   const range = periodRange('month');
-  const month = summarize(await supabaseStore(supabase, user.id).entriesBetween(range.from, range.to).catch(() => []), 'month', null, new Date());
+  const [monthRows, habit] = await Promise.all([supabaseStore(supabase, user.id).entriesBetween(range.from, range.to).catch(() => []), loadHabitData(supabase)]);
+  const month = summarize(monthRows, 'month', null, new Date());
+  const stats = buildStats({ ...habit, spent: month.spent, received: month.received, budget: readBudget(user.user_metadata) });
   const monthLabel = new Date(istDate(new Date()) + 'T00:00:00').toLocaleDateString('en-IN', { month: 'short' });
-  return <ExpenseChat initialMessages={messages} initialMonth={{ spent: month.spent, received: month.received }} monthLabel={monthLabel} name={name} />;
+  return <ExpenseChat initialMessages={messages} initialStats={stats} monthLabel={monthLabel} name={name} />;
 }

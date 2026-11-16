@@ -15,8 +15,16 @@ const BILL_COLS = 'id,merchant,bill_date,total,payment,source';
 const ENTRY_COLS = 'id,bill_id,item,amount,kind,category,spent_on';
 
 /** Storage for the chat, as the logged-in user (database rules keep each user's rows private). */
-export function supabaseStore(supabase: SupabaseClient, userId: string): Store {
+export function supabaseStore(supabase: SupabaseClient, userId: string, budget: number | null = null): Store {
+  let currentBudget = budget;
   return {
+    async getBudget() { return currentBudget; },
+    async setBudget(amount) {
+      // Kept on the user's own account (auth user metadata), so no extra table is needed
+      const { error } = await supabase.auth.updateUser({ data: { monthly_budget: amount } });
+      if (error) throw new Error('Could not save the budget: ' + error.message);
+      currentBudget = amount;
+    },
     async saveBill(bill, items) {
       const { data: b, error } = await supabase
         .from('expense_bills')
@@ -60,4 +68,18 @@ export async function loadBills(supabase: SupabaseClient, ids: string[]): Promis
   const out: Record<string, SavedBill> = {};
   for (const b of (bills || []) as BillRow[]) out[b.id] = toBill(b, (rows || []) as EntryRow[]);
   return out;
+}
+
+/** What the habit card needs: when bills were saved (streak) and recent items (quick buttons). */
+export async function loadHabitData(supabase: SupabaseClient) {
+  const since = new Date(Date.now() - 400 * 86400_000).toISOString();
+  const recent = new Date(Date.now() - 60 * 86400_000).toISOString().slice(0, 10);
+  const [{ data: bills }, { data: entries }] = await Promise.all([
+    supabase.from('expense_bills').select('created_at').gte('created_at', since).order('created_at', { ascending: false }).limit(3000),
+    supabase.from('expense_entries').select('item,amount,kind').gte('spent_on', recent).order('created_at', { ascending: false }).limit(1500),
+  ]);
+  return {
+    billCreatedAts: (bills || []).map((b) => String(b.created_at)),
+    recentEntries: (entries || []).map((e) => ({ item: String(e.item), amount: Number(e.amount), kind: String(e.kind) })),
+  };
 }

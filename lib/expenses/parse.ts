@@ -15,6 +15,7 @@ export type Intent =
   | { type: 'entries'; items: ParsedItem[]; merchant: string | null; date: string; payment: Payment | null; billTotal: number | null }
   | { type: 'summary'; period: Period; category: Category | null }
   | { type: 'undo' }
+  | { type: 'budget'; amount: number | null }
   | { type: 'help' }
   | { type: 'unknown' };
 export type Payment = 'cash' | 'upi' | 'card' | 'bank';
@@ -108,6 +109,10 @@ export function parseMessage(input: string, now = new Date()): Intent {
   if (!raw) return { type: 'unknown' };
   const lower = raw.toLowerCase();
 
+  // "budget 20000", "set monthly budget to ₹25,000", "budget" (show it), "remove budget"
+  const budget = lower.match(/^(?:set\s+)?(?:my\s+)?(?:monthly\s+|month\s+)?budget(?:\s+(?:is|to|=|:|of))?\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)?\s*$/i);
+  if (budget) return { type: 'budget', amount: budget[1] ? Number(budget[1].replace(/,/g, '')) : null };
+  if (/^(remove|clear|delete|no)\s+budget$/i.test(lower)) return { type: 'budget', amount: 0 };
   if (/^(undo|delete\s*last|remove\s*last|cancel\s*last|wrong)\b|^அழி/i.test(lower)) return { type: 'undo' };
   if (/^(help|hi|hello|hey|start|\?|how\s*to\s*use)\b|^உதவி/i.test(lower)) return { type: 'help' };
 

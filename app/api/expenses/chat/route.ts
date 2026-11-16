@@ -3,7 +3,8 @@ import { createClient } from '@/lib/supabase/server';
 import { respond, summarize, type Reply } from '@/lib/expenses/chat';
 import { GeminiError, readWithGemini } from '@/lib/expenses/gemini';
 import { periodRange } from '@/lib/expenses/parse';
-import { supabaseStore } from '@/lib/expenses/store';
+import { buildStats, milestoneLine, readBudget, streakFrom } from '@/lib/expenses/insights';
+import { loadHabitData, supabaseStore } from '@/lib/expenses/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +53,9 @@ export async function POST(request: Request) {
   text = text.slice(0, 4000).trim();
   if (!text && !photo) return NextResponse.json({ error: 'Type a message or add a photo.' }, { status: 400, headers: noStore });
 
-  const store = supabaseStore(supabase, user.id);
+  const store = supabaseStore(supabase, user.id, readBudget(user.user_metadata));
+  const habit = await loadHabitData(supabase);
+  const streakBefore = streakFrom(habit.billCreatedAts, new Date()).streak;
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   const reader = apiKey ? (input: Parameters<typeof readWithGemini>[0]) => readWithGemini(input, { apiKey, model: process.env.GEMINI_MODEL }) : null;
 
@@ -80,6 +83,12 @@ export async function POST(request: Request) {
     }
   }
 
+  if (reply.bill) {
+    habit.billCreatedAts.unshift(new Date().toISOString());
+    const cheer = milestoneLine(streakBefore, streakFrom(habit.billCreatedAts, new Date()).streak);
+    if (cheer) reply = { ...reply, text: `${reply.text}\n${cheer}` };
+  }
+
   const { data: botMsg } = await supabase
     .from('expense_messages')
     .insert({ user_id: user.id, role: 'bot', body: reply.text, bill_id: reply.bill?.id ?? null, data: reply.summary ? { summary: reply.summary } : null })
@@ -88,12 +97,15 @@ export async function POST(request: Request) {
 
   const range = periodRange('month');
   const month = summarize(await store.entriesBetween(range.from, range.to).catch(() => []), 'month', null, new Date());
+  if (reply.bill) for (const e of reply.bill.entries) habit.recentEntries.unshift({ item: e.item, amount: e.amount, kind: e.kind });
+  const stats = buildStats({ ...habit, spent: month.spent, received: month.received, budget: store.getBudget ? await store.getBudget() : null });
   return NextResponse.json(
     {
       user: userMsg,
       bot: botMsg ? { ...botMsg, bill: reply.bill ?? null, summary: reply.summary ?? null } : { id: -1, role: 'bot', body: reply.text, created_at: new Date().toISOString(), bill: reply.bill ?? null, summary: reply.summary ?? null },
       removedBillId: reply.removedBillId ?? null,
       month: { spent: month.spent, received: month.received },
+      stats,
     },
     { headers: noStore },
   );
