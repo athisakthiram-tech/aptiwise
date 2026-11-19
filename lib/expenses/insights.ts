@@ -6,7 +6,12 @@
  */
 import { istDate, round2 } from './parse.ts';
 
+export type BankBalance = { amount: number; setAt: string };
+export type BalanceRow = { amount: number; kind: string; spent_on: string; created_at: string };
+
 export type Stats = {
+  bank: number | null;
+  bankSetAt: string | null;
   streak: number;
   loggedToday: boolean;
   budget: number | null;
@@ -65,6 +70,7 @@ export function readBudget(metadata: Record<string, unknown> | undefined | null)
 }
 
 export function buildStats(input: {
+  bank?: { base: BankBalance | null; rows: BalanceRow[] };
   billCreatedAts: string[];
   recentEntries: { item: string; amount: number; kind: string }[];
   spent: number;
@@ -75,7 +81,8 @@ export function buildStats(input: {
   const now = input.now || new Date();
   const { streak, loggedToday } = streakFrom(input.billCreatedAts, now);
   const s = safeToSpend(input.budget, input.spent, now);
-  return { streak, loggedToday, budget: input.budget, spent: input.spent, received: input.received, left: s.left, perDay: s.perDay, daysLeft: s.daysLeft, quick: quickItems(input.recentEntries) };
+  const bank = input.bank ? currentBank(input.bank.base, input.bank.rows) : null;
+  return { bank: bank ? bank.balance : null, bankSetAt: input.bank?.base?.setAt ?? null, streak, loggedToday, budget: input.budget, spent: input.spent, received: input.received, left: s.left, perDay: s.perDay, daysLeft: s.daysLeft, quick: quickItems(input.recentEntries) };
 }
 
 /** A short cheer when a save reaches a streak milestone. */
@@ -85,4 +92,27 @@ export function milestoneLine(before: number, after: number): string | null {
   if (after >= 30) return `🔥 ${after}-day streak! You've tracked your money every day for ${after} days. That's a real habit now.`;
   if (after >= 7) return `🔥 ${after}-day streak! A full week of knowing where your money goes.`;
   return `🔥 ${after}-day streak! Keep it going tomorrow.`;
+}
+
+export function readBank(metadata: Record<string, unknown> | undefined | null): BankBalance | null {
+  const b = metadata?.bank_balance as { amount?: unknown; set_at?: unknown } | undefined;
+  const amount = Number(b?.amount);
+  const setAt = typeof b?.set_at === 'string' && !Number.isNaN(Date.parse(b.set_at)) ? b.set_at : null;
+  return b && Number.isFinite(amount) && Math.abs(amount) < 1e10 && setAt ? { amount, setAt } : null;
+}
+
+/**
+ * Bank balance now = the balance the user gave + money received - money spent, counting only entries
+ * logged after the balance was set and dated on or after that day (older spending is already in it).
+ */
+export function currentBank(base: BankBalance | null, rows: BalanceRow[]) {
+  if (!base) return null;
+  const setDay = istDate(new Date(base.setAt));
+  const setMs = Date.parse(base.setAt);
+  let spent = 0, received = 0;
+  for (const r of rows) {
+    if (Date.parse(r.created_at) <= setMs || r.spent_on < setDay) continue;
+    if (r.kind === 'income') received += Number(r.amount); else spent += Number(r.amount);
+  }
+  return { balance: round2(base.amount + received - spent), spent: round2(spent), received: round2(received) };
 }

@@ -12,10 +12,11 @@ import { guessCategory, isIncomeText, type Category, type EntryKind } from './ca
 export type ParsedItem = { item: string; amount: number; kind: EntryKind; category: Category };
 export type Period = 'today' | 'yesterday' | 'week' | 'month' | 'last_month';
 export type Intent =
-  | { type: 'entries'; items: ParsedItem[]; merchant: string | null; date: string; payment: Payment | null; billTotal: number | null }
+  | { type: 'entries'; items: ParsedItem[]; merchant: string | null; date: string; payment: Payment | null; billTotal: number | null; balanceAfter?: number | null }
   | { type: 'summary'; period: Period; category: Category | null }
   | { type: 'undo' }
   | { type: 'budget'; amount: number | null }
+  | { type: 'balance'; amount: number | null; clear?: boolean }
   | { type: 'help' }
   | { type: 'unknown' };
 export type Payment = 'cash' | 'upi' | 'card' | 'bank';
@@ -44,7 +45,8 @@ function cleanNumbers(text: string) {
     .replace(/\b(rs|inr|rupees?)\.?(?=\s|\d|$)/gi, ' ')
     .replace(/(\d),(?=\d{2,3}\b)/g, '$1') // 1,250 -> 1250 and 1,00,000 -> 100000
     .replace(/(\d),(?=\d{2,3}\b)/g, '$1')
-    .replace(/(\d)\s*\/-/g, '$1');
+    .replace(/(\d)\s*\/-/g, '$1')
+    .replace(/([a-z\u0B80-\u0BFF)])\s*[-:=]\s*(?=\d)/gi, '$1 '); // "rice-300", "oil: 200" 
 }
 
 /** Numbers that are amounts: not followed by a unit like kg/ml/pcs, not part of a date or time */
@@ -113,6 +115,16 @@ export function parseMessage(input: string, now = new Date()): Intent {
   const budget = lower.match(/^(?:set\s+)?(?:my\s+)?(?:monthly\s+|month\s+)?budget(?:\s+(?:is|to|=|:|of))?\s*(?:₹|rs\.?|inr)?\s*([\d,]+(?:\.\d{1,2})?)?\s*$/i);
   if (budget) return { type: 'budget', amount: budget[1] ? Number(budget[1].replace(/,/g, '')) : null };
   if (/^(remove|clear|delete|no)\s+budget$/i.test(lower)) return { type: 'budget', amount: 0 };
+
+  // Bank balance is not an expense: "bank balance 25000", "balance 25,000", "my balance is ₹25000",
+  // "i have 25000 in bank", "இருப்பு 25000". Just "balance" shows it.
+  const balText = cleanNumbers(lower).replace(/\s+/g, ' ').trim();
+  const bal =
+    balText.match(/^(?:set\s+)?(?:my\s+)?(?:(?:bank|account|a\/c|ac|savings|opening|current|available|avl\.?)\s+)*(?:balance|bal|இருப்பு)(?:\s+(?:is|to|=|now|of|in\s+bank))*\s*(\d+(?:\.\d{1,2})?)?\s*$/i) ||
+    balText.match(/^(?:i\s+have\s+|have\s+)?(\d+(?:\.\d{1,2})?)\s+(?:in|at)\s+(?:my\s+)?(?:bank|account|a\/c)$/i) ||
+    balText.match(/^(?:in\s+)?bank\s+(\d+(?:\.\d{1,2})?)$/i);
+  if (bal) return { type: 'balance', amount: bal[1] !== undefined ? Number(bal[1]) : null };
+  if (/^(remove|clear|delete|reset)\s+(bank\s+)?balance$/i.test(lower)) return { type: 'balance', amount: null, clear: true };
   if (/^(undo|delete\s*last|remove\s*last|cancel\s*last|wrong)\b|^அழி/i.test(lower)) return { type: 'undo' };
   if (/^(help|hi|hello|hey|start|\?|how\s*to\s*use)\b|^உதவி/i.test(lower)) return { type: 'help' };
 
@@ -142,13 +154,16 @@ export function parseMessage(input: string, now = new Date()): Intent {
   const payment = findPayment(text);
   // One line with commas ("tea 20, snacks 40") is several items
   let parts = rest.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let oneLine = false;
   if (parts.length === 1) {
+    // One line, several items: "tea 20, snacks 40" or "rice 300 oil 200 dal 150" or "20 tea 40 snacks"
     const pieces = parts[0].split(/\s*[,;]\s*|\s+and\s+|\s+&\s+/i).filter(Boolean);
-    if (pieces.length > 1 && pieces.every((p) => amountsIn(p).length > 0)) parts = pieces;
+    const split = pieces.flatMap((p) => splitPairs(p) || [p]);
+    if (split.length > 1 && split.every((p) => amountsIn(p).length > 0)) { parts = split; oneLine = true; }
   }
 
-  const isBill = parts.length >= 3;
-  const wholeIncome = !isBill && isIncomeText(text);
+  const isBill = parts.length >= 3 && !oneLine;
+  const wholeIncome = parts.length === 1 && isIncomeText(text);
   const items: ParsedItem[] = [];
   let merchant: string | null = null;
   let billTotal: number | null = null;
@@ -164,7 +179,8 @@ export function parseMessage(input: string, now = new Date()): Intent {
       if (isBill && !merchant && i < 3 && /[a-z஀-௿]{3,}/i.test(line) && !SKIP.test(line)) merchant = tidyItem(line).slice(0, 80) || null;
       continue;
     }
-    const last = nums[nums.length - 1];
+    // On a bill the amount is the last number; in a typed note ("rent 12000 for 2 months") it is the largest
+    const last = isBill || nums.length === 1 ? nums[nums.length - 1] : nums.reduce((m, n) => (n.value > m.value ? n : m));
     if (isBill && TOTAL.test(line) && !/sub\s*-?total/i.test(line)) { billTotal = last.value; continue; }
     if (isBill && DISCOUNT.test(line)) { discount += last.value; continue; }
     if (isBill && TAX.test(line)) { tax += last.value; continue; }
@@ -199,6 +215,36 @@ export function parseMessage(input: string, now = new Date()): Intent {
   return { type: 'entries', items, merchant, date, payment, billTotal };
 }
 
+const FILLER = /^(for|and|x|at|to|on|of|per|each|with|from|in|by|the|a)$/i;
+
+/** "rice 300 oil 200 dal 150" -> ["rice 300", "oil 200", "dal 150"]; "20 tea 40 snacks" too. Null when it is one item. */
+function splitPairs(line: string): string[] | null {
+  const nums = amountsIn(line);
+  if (nums.length < 2) return null;
+  const hasWords = (t: string) => /[a-z\u0B80-\u0BFF]{2,}/i.test(t);
+  const out: string[] = [];
+  if (hasWords(line.slice(0, nums[0].index))) {
+    // name then amount, repeated; nothing but payment/date words may follow the last amount
+    let from = 0;
+    for (const n of nums) {
+      const name = line.slice(from, n.index).trim();
+      if (!hasWords(name) || FILLER.test(tidyItem(name))) return null;
+      out.push(`${name} ${n.text}`);
+      from = n.index + n.text.length;
+    }
+    if (tidyItem(line.slice(from))) return null;
+  } else {
+    // amount then name, repeated
+    if (line.slice(0, nums[0].index).trim()) return null;
+    for (let k = 0; k < nums.length; k++) {
+      const name = line.slice(nums[k].index + nums[k].text.length, k + 1 < nums.length ? nums[k + 1].index : line.length).trim();
+      if (!hasWords(name) || FILLER.test(tidyItem(name))) return null;
+      out.push(`${name} ${nums[k].text}`);
+    }
+  }
+  return out;
+}
+
 const SMS = /\b(debited|credited|spent|paid|sent|received|withdrawn|txn|transaction)\b/i;
 
 function parseSms(raw: string, now: Date): Intent | null {
@@ -227,7 +273,10 @@ function parseSms(raw: string, now: Date): Intent | null {
   }
   const payment: Payment | null = /\b(upi|vpa)\b/i.test(raw) ? 'upi' : /\bcard\b/i.test(raw) ? 'card' : /\b(neft|imps|rtgs)\b/i.test(raw) ? 'bank' : null;
   const category = guessCategory(item + ' ' + raw.replace(/credit\s*card/gi, ''), kind);
-  return { type: 'entries', items: [{ item: item.slice(0, 120), amount, kind, category }], merchant: null, date, payment, billTotal: null };
+  // "Avl Bal INR 52,340.10": the bank's own balance after this transaction
+  const avl = raw.match(/\b(?:avl|avail(?:able)?|a\/c|clear|total|closing)?\.?\s*bal(?:ance)?\b[^\d₹]{0,20}?(?:₹|rs\.?|inr)?\s*(-?[\d,]+(?:\.\d{1,2})?)/i);
+  const balanceAfter = avl ? Number(avl[1].replace(/,/g, '')) : null;
+  return { type: 'entries', items: [{ item: item.slice(0, 120), amount, kind, category }], merchant: null, date, payment, billTotal: null, balanceAfter: balanceAfter !== null && Number.isFinite(balanceAfter) && Math.abs(balanceAfter) < 1e10 ? balanceAfter : null };
 }
 
 export function mainCategory(items: ParsedItem[]): Category {

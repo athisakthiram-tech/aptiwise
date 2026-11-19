@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { respond, summarize, type Reply } from '@/lib/expenses/chat';
+import { respond, type Reply } from '@/lib/expenses/chat';
 import { GeminiError, readWithGemini } from '@/lib/expenses/gemini';
-import { periodRange } from '@/lib/expenses/parse';
-import { buildStats, milestoneLine, readBudget, streakFrom } from '@/lib/expenses/insights';
+import { milestoneLine, readBank, readBudget, streakFrom } from '@/lib/expenses/insights';
+import { loadStats } from '@/lib/expenses/stats-server';
 import { loadHabitData, supabaseStore } from '@/lib/expenses/store';
 
 export const dynamic = 'force-dynamic';
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   text = text.slice(0, 4000).trim();
   if (!text && !photo) return NextResponse.json({ error: 'Type a message or add a photo.' }, { status: 400, headers: noStore });
 
-  const store = supabaseStore(supabase, user.id, readBudget(user.user_metadata));
+  const store = supabaseStore(supabase, user.id, readBudget(user.user_metadata), readBank(user.user_metadata));
   const habit = await loadHabitData(supabase);
   const streakBefore = streakFrom(habit.billCreatedAts, new Date()).streak;
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -95,16 +95,13 @@ export async function POST(request: Request) {
     .select('id,role,body,created_at')
     .single();
 
-  const range = periodRange('month');
-  const month = summarize(await store.entriesBetween(range.from, range.to).catch(() => []), 'month', null, new Date());
-  if (reply.bill) for (const e of reply.bill.entries) habit.recentEntries.unshift({ item: e.item, amount: e.amount, kind: e.kind });
-  const stats = buildStats({ ...habit, spent: month.spent, received: month.received, budget: store.getBudget ? await store.getBudget() : null });
+  const stats = await loadStats(supabase, user, { budget: store.getBudget ? await store.getBudget() : null, bank: store.getBalance ? await store.getBalance() : null });
   return NextResponse.json(
     {
       user: userMsg,
       bot: botMsg ? { ...botMsg, bill: reply.bill ?? null, summary: reply.summary ?? null } : { id: -1, role: 'bot', body: reply.text, created_at: new Date().toISOString(), bill: reply.bill ?? null, summary: reply.summary ?? null },
       removedBillId: reply.removedBillId ?? null,
-      month: { spent: month.spent, received: month.received },
+      month: { spent: stats.spent, received: stats.received },
       stats,
     },
     { headers: noStore },

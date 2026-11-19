@@ -41,7 +41,7 @@ test('saving, summarising and undo through the chat', async () => {
   const today = await say('today');
   assert.equal(today.summary?.spent, 520);
   assert.equal(today.summary?.received, 45000);
-  assert.match(today.text, /^Today: spent ₹520, received ₹45,000\. Balance ₹44,480\.\nTransport ₹500 · Food ₹20$/);
+  assert.match(today.text, /^Today: spent ₹520, received ₹45,000\. Net \+₹44,480\.\nTransport ₹500 · Food ₹20$/);
 
   const food = await say('food this month');
   assert.equal(food.text, 'This month (Food): spent ₹100.');
