@@ -1,18 +1,16 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { isCategory, kindOfCategory } from '@/lib/expenses/categories';
-import { summarize } from '@/lib/expenses/chat';
-import { periodRange } from '@/lib/expenses/parse';
-import { supabaseStore, toEntry } from '@/lib/expenses/store';
+import { toEntry } from '@/lib/expenses/store';
+import { loadStats } from '@/lib/expenses/stats-server';
 
 export const dynamic = 'force-dynamic';
 const noStore = { 'Cache-Control': 'private, no-store' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function monthTotals(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const range = periodRange('month');
-  const s = summarize(await supabaseStore(supabase, userId).entriesBetween(range.from, range.to).catch(() => []), 'month', null, new Date());
-  return { spent: s.spent, received: s.received };
+async function totals(supabase: Awaited<ReturnType<typeof createClient>>, user: Parameters<typeof loadStats>[1]) {
+  const stats = await loadStats(supabase, user);
+  return { stats, month: { spent: stats.spent, received: stats.received } };
 }
 
 /** PATCH /api/expenses/entries/:id  { category?, item?, amount? }: fix one item */
@@ -45,7 +43,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const { data, error } = await supabase.from('expense_entries').update(patch).eq('id', id).select('id,bill_id,item,amount,kind,category,spent_on').maybeSingle();
   if (error || !data) return NextResponse.json({ error: 'Not found.' }, { status: 404, headers: noStore });
-  return NextResponse.json({ entry: toEntry(data), month: await monthTotals(supabase, user.id) }, { headers: noStore });
+  return NextResponse.json({ entry: toEntry(data), ...(await totals(supabase, user)) }, { headers: noStore });
 }
 
 /** DELETE /api/expenses/entries/:id: remove one item (and its bill when it was the last item) */
@@ -59,5 +57,5 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!row) return NextResponse.json({ error: 'Not found.' }, { status: 404, headers: noStore });
   const { count } = await supabase.from('expense_entries').select('id', { count: 'exact', head: true }).eq('bill_id', row.bill_id);
   if (!count) await supabase.from('expense_bills').delete().eq('id', row.bill_id);
-  return NextResponse.json({ ok: true, billRemoved: !count, month: await monthTotals(supabase, user.id) }, { headers: noStore });
+  return NextResponse.json({ ok: true, billRemoved: !count, ...(await totals(supabase, user)) }, { headers: noStore });
 }

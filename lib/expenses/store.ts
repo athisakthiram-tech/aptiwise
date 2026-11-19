@@ -1,23 +1,37 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SavedBill, SavedEntry, Store } from './chat.ts';
 import { isCategory, type Category } from './categories.ts';
+import type { BankBalance } from './insights.ts';
 
-type EntryRow = { id: string; bill_id: string; item: string; amount: number | string; kind: 'expense' | 'income'; category: string; spent_on: string };
-type BillRow = { id: string; merchant: string | null; bill_date: string; total: number | string | null; payment: SavedBill['payment']; source: SavedBill['source'] };
+type EntryRow = { created_at?: string; id: string; bill_id: string; item: string; amount: number | string; kind: 'expense' | 'income'; category: string; spent_on: string };
+type BillRow = { created_at?: string; id: string; merchant: string | null; bill_date: string; total: number | string | null; payment: SavedBill['payment']; source: SavedBill['source'] };
 
 export function toEntry(r: EntryRow): SavedEntry {
-  return { id: r.id, item: r.item, amount: Number(r.amount), kind: r.kind, category: (isCategory(r.category) ? r.category : 'Other') as Category, spent_on: r.spent_on };
+  return { created_at: r.created_at, id: r.id, item: r.item, amount: Number(r.amount), kind: r.kind, category: (isCategory(r.category) ? r.category : 'Other') as Category, spent_on: r.spent_on };
 }
 export function toBill(b: BillRow, entries: EntryRow[]): SavedBill {
-  return { id: b.id, merchant: b.merchant, bill_date: b.bill_date, total: b.total == null ? null : Number(b.total), payment: b.payment, source: b.source, entries: entries.filter((e) => e.bill_id === b.id).map(toEntry) };
+  return { created_at: b.created_at, id: b.id, merchant: b.merchant, bill_date: b.bill_date, total: b.total == null ? null : Number(b.total), payment: b.payment, source: b.source, entries: entries.filter((e) => e.bill_id === b.id).map(toEntry) };
 }
-const BILL_COLS = 'id,merchant,bill_date,total,payment,source';
-const ENTRY_COLS = 'id,bill_id,item,amount,kind,category,spent_on';
+const BILL_COLS = 'id,merchant,bill_date,total,payment,source,created_at';
+const ENTRY_COLS = 'id,bill_id,item,amount,kind,category,spent_on,created_at';
 
 /** Storage for the chat, as the logged-in user (database rules keep each user's rows private). */
-export function supabaseStore(supabase: SupabaseClient, userId: string, budget: number | null = null): Store {
+export function supabaseStore(supabase: SupabaseClient, userId: string, budget: number | null = null, bank: BankBalance | null = null): Store {
   let currentBudget = budget;
+  let currentBank = bank;
   return {
+    async getBalance() { return currentBank; },
+    async setBalance(value) {
+      // Kept on the user's own account (auth user metadata)
+      const { error } = await supabase.auth.updateUser({ data: { bank_balance: value ? { amount: value.amount, set_at: value.setAt } : null } });
+      if (error) throw new Error('Could not save the balance: ' + error.message);
+      currentBank = value;
+    },
+    async entriesSince(setAt) {
+      const { data, error } = await supabase.from('expense_entries').select('amount,kind,spent_on,created_at').gt('created_at', setAt).limit(20000);
+      if (error) throw new Error('Could not read entries: ' + error.message);
+      return (data || []).map((r) => ({ amount: Number(r.amount), kind: String(r.kind), spent_on: String(r.spent_on), created_at: String(r.created_at) }));
+    },
     async getBudget() { return currentBudget; },
     async setBudget(amount) {
       // Kept on the user's own account (auth user metadata), so no extra table is needed

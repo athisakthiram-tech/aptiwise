@@ -5,10 +5,10 @@
 import { CATEGORIES, type Category, type EntryKind } from './categories.ts';
 import { parseMessage, periodRange, round2, type Intent, type ParsedItem, type Payment, type Period } from './parse.ts';
 import type { ReadBill } from './gemini.ts';
-import { safeToSpend } from './insights.ts';
+import { currentBank, safeToSpend, type BalanceRow, type BankBalance } from './insights.ts';
 
-export type SavedEntry = { id: string; item: string; amount: number; kind: EntryKind; category: Category; spent_on: string };
-export type SavedBill = { id: string; merchant: string | null; bill_date: string; total: number | null; payment: Payment | null; source: 'text' | 'photo' | 'sms'; entries: SavedEntry[] };
+export type SavedEntry = { created_at?: string; id: string; item: string; amount: number; kind: EntryKind; category: Category; spent_on: string };
+export type SavedBill = { created_at?: string; id: string; merchant: string | null; bill_date: string; total: number | null; payment: Payment | null; source: 'text' | 'photo' | 'sms'; entries: SavedEntry[] };
 export type Summary = { label: string; from: string; to: string; spent: number; received: number; categories: { category: Category; amount: number; kind: EntryKind }[]; category: Category | null };
 
 export type Store = {
@@ -17,9 +17,13 @@ export type Store = {
   entriesBetween(from: string, to: string): Promise<Pick<SavedEntry, 'amount' | 'kind' | 'category'>[]>;
   getBudget?(): Promise<number | null>;
   setBudget?(amount: number | null): Promise<void>;
+  getBalance?(): Promise<BankBalance | null>;
+  /** setAt: entries logged after this moment change the balance */
+  setBalance?(value: BankBalance | null): Promise<void>;
+  entriesSince?(setAt: string): Promise<BalanceRow[]>;
 };
 export type Reader = (input: { image?: { base64: string; mime: string }; text?: string }) => Promise<ReadBill>;
-export type Reply = { text: string; bill?: SavedBill; summary?: Summary; removedBillId?: string; budgetChanged?: boolean };
+export type Reply = { text: string; bill?: SavedBill; summary?: Summary; removedBillId?: string; budgetChanged?: boolean; balanceChanged?: boolean };
 
 export function inr(n: number) {
   const v = round2(n);
@@ -34,6 +38,7 @@ export const HELP = [
   '• salary 45000 credited (money received)',
   '• paste a whole bill or a bank/UPI SMS, or tap 📷 to send a bill photo',
   'Ask: "today", "this month", "food this month", "last month". Type "undo" to remove the last one.',
+  'Tell me your bank balance: "bank balance 25000". I keep it updated as you spend and receive.',
   'Set a monthly budget: "budget 20000". I will tell you how much is safe to spend each day.',
 ].join('\n');
 
@@ -59,7 +64,7 @@ function summaryText(s: Summary) {
   const parts = [`${s.label}${s.category ? ` (${s.category})` : ''}: spent ${inr(s.spent)}`];
   if (s.received) parts.push(`received ${inr(s.received)}`);
   let text = parts.join(', ') + '.';
-  if (s.received && !s.category) text += ` Balance ${s.received - s.spent < 0 ? '-' : ''}${inr(Math.abs(s.received - s.spent))}.`;
+  if (s.received && !s.category) text += ` Net ${s.received - s.spent < 0 ? '-' : '+'}${inr(Math.abs(s.received - s.spent))}.`;
   const top = s.categories.filter((c) => c.kind === 'expense').slice(0, 4);
   if (top.length > 1) text += '\n' + top.map((c) => `${c.category} ${inr(c.amount)}`).join(' · ');
   return text;
@@ -105,6 +110,20 @@ export async function respond(
     const total = removed.entries.reduce((s, e) => s + e.amount, 0);
     return { text: `Removed ${removed.entries.length > 1 ? `${removed.entries.length} items` : removed.entries[0]?.item || 'the last entry'} (${inr(total)}).`, removedBillId: removed.id };
   }
+  if (intent.type === 'balance') {
+    const store = deps.store;
+    if (!store.getBalance || !store.setBalance || !store.entriesSince) return { text: 'Bank balance is not available right now.' };
+    if (intent.clear) { await store.setBalance(null); return { text: 'Bank balance removed.', balanceChanged: true }; }
+    if (intent.amount === null) {
+      const base = await store.getBalance();
+      if (!base) return { text: 'No bank balance yet. Type "bank balance 25000" and I will keep it updated: spending takes money off, money received adds it.' };
+      const b = currentBank(base, await store.entriesSince(base.setAt));
+      const since = new Date(base.setAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+      return { text: `Your bank balance is ${neg(b!.balance)}.\nStarted at ${inr(base.amount)} on ${since}, then spent ${inr(b!.spent)} and received ${inr(b!.received)}.` };
+    }
+    await store.setBalance({ amount: intent.amount, setAt: now.toISOString() });
+    return { text: `Bank balance set to ${inr(intent.amount)}. This is not an expense.\nFrom now on, what you spend comes off it and money you receive is added.`, balanceChanged: true };
+  }
   if (intent.type === 'budget') {
     const { from, to } = periodRange('month', now);
     const spent = (await deps.store.entriesBetween(from, to)).filter((e) => e.kind === 'expense').reduce((s, e) => s + Number(e.amount), 0);
@@ -142,7 +161,20 @@ export async function respond(
     { merchant: intent.merchant, bill_date: intent.date, total: intent.billTotal, payment: intent.payment, source: sms ? 'sms' : 'text' },
     intent.items,
   );
-  return { text: savedText(bill, intent.billTotal), bill };
+  let extra = '';
+  // A bank SMS states the real balance after this transaction: use it
+  if (typeof intent.balanceAfter === 'number' && deps.store.setBalance) {
+    // Set it at the moment this entry was saved, so the entry is not taken off a second time
+    const stamps = [bill.created_at, ...bill.entries.map((e) => e.created_at)].filter((t): t is string => Boolean(t));
+    const setAt = stamps.length ? stamps.reduce((a, b) => (b > a ? b : a)) : now.toISOString();
+    await deps.store.setBalance({ amount: intent.balanceAfter, setAt });
+    extra = `\nBank balance updated to ${neg(intent.balanceAfter)} from the SMS.`;
+  }
+  return { text: savedText(bill, intent.billTotal) + extra, bill, balanceChanged: Boolean(extra) };
+}
+
+function neg(n: number) {
+  return n < 0 ? '-' + inr(-n) : inr(n);
 }
 
 export const CATEGORY_LIST: readonly Category[] = CATEGORIES;

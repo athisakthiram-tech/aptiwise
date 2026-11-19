@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
-import { summarize } from '@/lib/expenses/chat';
-import { periodRange } from '@/lib/expenses/parse';
-import { supabaseStore } from '@/lib/expenses/store';
+import { loadStats } from '@/lib/expenses/stats-server';
 
 export const dynamic = 'force-dynamic';
 const noStore = { 'Cache-Control': 'private, no-store' };
@@ -17,7 +15,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
   if (!user) return NextResponse.json({ error: 'Please log in again.' }, { status: 401, headers: noStore });
   const { data } = await supabase.from('expense_bills').delete().eq('id', id).select('id').maybeSingle();
   if (!data) return NextResponse.json({ error: 'Not found.' }, { status: 404, headers: noStore });
-  const range = periodRange('month');
-  const s = summarize(await supabaseStore(supabase, user.id).entriesBetween(range.from, range.to).catch(() => []), 'month', null, new Date());
-  return NextResponse.json({ ok: true, month: { spent: s.spent, received: s.received } }, { headers: noStore });
+  const stats = await loadStats(supabase, user);
+  return NextResponse.json({ ok: true, stats, month: { spent: stats.spent, received: stats.received } }, { headers: noStore });
 }
