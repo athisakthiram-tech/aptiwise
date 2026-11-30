@@ -1,27 +1,19 @@
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
-import { ServiceWorkerRegister } from '@/components/pwa';
-import { siteDescription, siteName, siteUrl } from '@/lib/site';
+import { SiteFooter, SiteHeader } from '@/components/site-chrome';
+import { adsenseClient, siteDescription, siteName, siteUrl } from '@/lib/site';
 
-const geistSans = Geist({
-  variable: '--font-geist-sans',
-  subsets: ['latin'],
-});
-
-const geistMono = Geist_Mono({
-  variable: '--font-geist-mono',
-  subsets: ['latin'],
-});
+const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
+const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
-  title: { default: 'Expense Tracker Chat | AptiWise', template: `%s | ${siteName}` },
+  title: { default: `${siteName} – Free online tools, no login`, template: `%s | ${siteName}` },
   description: siteDescription,
-  manifest: '/manifest.webmanifest',
   applicationName: siteName,
-  appleWebApp: { capable: true, title: siteName, statusBarStyle: 'default' },
   formatDetection: { telephone: false },
+  openGraph: { type: 'website', siteName, locale: 'en_IN' },
   icons: {
     icon: [
       { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -34,23 +26,24 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  viewportFit: 'cover',
   themeColor: '#0f766e',
   colorScheme: 'only light',
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        {children}
-        <ServiceWorkerRegister />
+    <html lang="en-IN">
+      <body className={`${geistSans.variable} ${geistMono.variable} flex min-h-dvh flex-col antialiased`}>
+        <SiteHeader />
+        <div className="flex-1">{children}</div>
+        <SiteFooter />
+        {adsenseClient && (
+          <script
+            async
+            src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adsenseClient}`}
+            crossOrigin="anonymous"
+          />
+        )}
       </body>
     </html>
   );
