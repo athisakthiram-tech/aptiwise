@@ -13,8 +13,6 @@
     "deploy:cloudflare": "vinext-cloudflare deploy --config dist/server/wrangler.json",
     "deploy:cloudflare:dry-run": "vinext-cloudflare deploy --config dist/server/wrangler.json --dry-run",
     "lint": "oxlint",
-    "test:payments": "node --experimental-strip-types --test tests/cashfree.test.ts",
-    "test:story-voice": "node --experimental-strip-types --test tests/story-voice.test.ts",
     "format": "oxfmt"
   },
   "dependencies": {

@@ -1,4 +1,9 @@
 export const siteUrl = new URL('https://aptiwise.org');
-export const siteName = 'AptiWise';
-export const siteDescription = 'Track your expenses by chat. Type what you spend, paste a bill or a bank SMS, or send a bill photo: AptiWise splits it into items, sorts it into categories and shows where your money goes.';
-export const agentDescription = 'A simple insurance follow-up app for advisors to track leads, schedule follow-ups, manage quotation stages, and keep conversation history organized.';
+export const siteName = 'AptiWise Tools';
+export const siteDescription =
+  'Free online tools for India: EMI calculator, GST calculator, photo resize to KB and more. No login, no payment, and your files never leave your device.';
+export const contactPhone = '93601 73739';
+export const contactWhatsApp = 'https://wa.me/919360173739';
+
+/** Google AdSense publisher id (ca-pub-...). Leave empty until AdSense approves the site. */
+export const adsenseClient = process.env.NEXT_PUBLIC_ADSENSE_CLIENT ?? '';
