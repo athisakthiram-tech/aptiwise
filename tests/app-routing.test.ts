@@ -44,3 +44,9 @@ test('aptiwise.org opens the insurance client management app; the expense tracke
   const money = readFileSync(new URL('../app/money/page.tsx', import.meta.url), 'utf8');
   assert.match(money, /canonical: '\/money'/);
 });
+
+test('the homepage is about lead follow-ups, with no story video maker', () => {
+  const page = readFileSync(new URL('../app/agent/page.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(page, /StoryDemo|story-demo|\/story\/maker|35-second story/);
+  assert.match(page, /Never miss a follow-up/);
+});
