@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { afterLogin, AGENT_HOME, LAST_APP_COOKIE, safeNext } from '@/lib/app-routing';
+import { afterLogin, EXPENSES_HOME, LAST_APP_COOKIE, safeNext } from '@/lib/app-routing';
 import { AuthForm } from '@/components/auth-form';
 import { createClient } from '@/lib/supabase/server';
 import { BrandMark } from '@/components/brand-mark';
@@ -23,7 +23,8 @@ export default async function LoginPage({
   } = await supabase.auth.getUser();
   const next = safeNext(params.next);
   if (user) redirect(afterLogin(next, (await cookies()).get(LAST_APP_COOKIE)?.value));
-  const agent = next === AGENT_HOME;
+  // aptiwise.org is the insurance app, so a plain /login or /signup is for agents; only /expenses links show the expense wording.
+  const agent = next !== EXPENSES_HOME;
   const notice =
     params.reset === 'success'
       ? 'Password updated. Sign in with your new password.'

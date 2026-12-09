@@ -1,7 +1,7 @@
 /**
  * aptiwise.org has two apps on one account:
- *   /expenses  the expense tracker chatbot (the homepage app)
- *   /dashboard the insurance agent app (leads, follow-ups, Policy Story)
+ *   /dashboard the insurance agent app (leads, follow-ups, Policy Story) — the homepage app
+ *   /expenses  the expense tracker chatbot (landing page at /money)
  * After logging in, people return to the app they used last (remembered in a cookie).
  */
 export const EXPENSES_HOME = '/expenses';
@@ -26,5 +26,5 @@ export function appForPath(pathname: string): 'agent' | 'money' | null {
 }
 
 export function afterLogin(next: unknown, cookie: string | undefined): AppHome {
-  return safeNext(next) ?? homeFromCookie(cookie) ?? EXPENSES_HOME;
+  return safeNext(next) ?? homeFromCookie(cookie) ?? AGENT_HOME;
 }

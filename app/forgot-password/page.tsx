@@ -15,7 +15,7 @@ export default async function ForgotPasswordPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (user) redirect('/expenses');
+  if (user) redirect('/dashboard');
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 p-4">
       <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-xl shadow-slate-200/40 sm:p-9">
