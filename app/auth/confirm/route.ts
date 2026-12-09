@@ -46,7 +46,7 @@ const fragmentBridge = `<!doctype html>
               response.ok && flowType === 'recovery'
                 ? '/reset-password'
                 : response.ok
-                  ? (['/dashboard', '/expenses'].includes(new URLSearchParams(window.location.search).get('next')) ? new URLSearchParams(window.location.search).get('next') : '/expenses')
+                  ? (['/dashboard', '/expenses'].includes(new URLSearchParams(window.location.search).get('next')) ? new URLSearchParams(window.location.search).get('next') : '/dashboard')
                   : '/login?error=confirmation',
             );
           })
@@ -88,7 +88,7 @@ export async function GET(request: NextRequest) {
       ? requestedNext
       : type === 'recovery'
         ? '/reset-password'
-        : '/expenses';
+        : '/dashboard';
   const supabase = await createClient();
 
   if (code) {

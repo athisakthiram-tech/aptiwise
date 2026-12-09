@@ -8,10 +8,10 @@ import { BrandMark } from '@/components/brand-mark';
 export const metadata: Metadata = {
   title: 'Insurance Follow-Up App for Advisors',
   description: siteDescription,
-  alternates: { canonical: '/agent' },
+  alternates: { canonical: '/' },
   openGraph: {
     type: 'website',
-    url: '/agent',
+    url: '/',
     siteName,
     title: 'Insurance Follow-Up App for Advisors | AptiWise',
     description: siteDescription,
@@ -39,14 +39,14 @@ export default function AgentHomePage() {
     name: siteName,
     applicationCategory: 'BusinessApplication',
     operatingSystem: 'Web',
-    url: new URL('/agent', siteUrl).toString(),
+    url: siteUrl.toString(),
     description: siteDescription,
   };
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, '\\u003c') }} />
     <header className="border-b border-slate-200/80 bg-white">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-7">
-        <Link href="/agent" className="flex items-center gap-3" aria-label="AptiWise for insurance agents"><BrandMark /><span className="text-lg font-semibold tracking-[-0.03em] text-slate-950">AptiWise</span></Link>
+        <Link href="/" className="flex items-center gap-3" aria-label="AptiWise for insurance agents"><BrandMark /><span className="text-lg font-semibold tracking-[-0.03em] text-slate-950">AptiWise</span></Link>
         <nav aria-label="Account navigation" className="flex items-center gap-2"><Link href="/login?next=/dashboard" className="hidden rounded-xl px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 sm:inline-flex">Log in</Link><Link href="/signup?next=/dashboard" className="primary-button flex">Create account</Link></nav>
       </div>
     </header>

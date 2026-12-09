@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
-  title: { default: 'Expense Tracker Chat | AptiWise', template: `%s | ${siteName}` },
+  title: { default: 'Insurance Follow-Up App for Advisors | AptiWise', template: `%s | ${siteName}` },
   description: siteDescription,
   manifest: '/manifest.webmanifest',
   applicationName: siteName,

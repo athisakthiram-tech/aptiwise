@@ -10,11 +10,13 @@ test('only the two app homes are allowed after login (no open redirects)', () =>
   for (const bad of ['https://evil.example', '//evil.example', '/admin/analytics', '/expenses/../admin', '', null, 42]) assert.equal(safeNext(bad), null);
 });
 
-test('after login: requested app, else last used app, else expenses', () => {
+test('after login: requested app, else last used app, else the insurance app', () => {
   assert.equal(afterLogin('/dashboard', 'money'), '/dashboard');
   assert.equal(afterLogin(null, 'agent'), '/dashboard');
   assert.equal(afterLogin(null, 'money'), '/expenses');
-  assert.equal(afterLogin('https://evil.example', undefined), '/expenses');
+  assert.equal(afterLogin('https://evil.example', undefined), '/dashboard');
+  assert.equal(afterLogin(null, undefined), '/dashboard');
+  assert.equal(afterLogin('/expenses', undefined), '/expenses');
 });
 
 test('which app a page belongs to', () => {
@@ -34,4 +36,11 @@ test('insurance pages send logged-out agents back to the agent app; the agents\'
   const money = JSON.parse(readFileSync(new URL('../public/money.webmanifest', import.meta.url), 'utf8'));
   assert.equal(money.start_url, '/expenses');
   assert.notEqual(money.id, manifest.id);
+});
+
+test('aptiwise.org opens the insurance client management app; the expense tracker landing page is at /money', () => {
+  const home = readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8');
+  assert.match(home, /from '\.\/agent\/page'/);
+  const money = readFileSync(new URL('../app/money/page.tsx', import.meta.url), 'utf8');
+  assert.match(money, /canonical: '\/money'/);
 });
